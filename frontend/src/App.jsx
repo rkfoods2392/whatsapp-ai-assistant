@@ -15,11 +15,30 @@ const TEMPLATES = {
   restaurant:{label:'Restaurant menu',items:[
     ['Masala Dosa',80,'Breakfast','Crispy dosa with masala'],['Idly (2 pc)',40,'Breakfast','With chutney & sambar'],
     ['Chicken Biryani',249,'Lunch','Hyderabadi dum biryani'],['Veg Fried Rice',149,'Lunch',''],
-    ['Cold Drink',40,'Drinks',''],['Filter Coffee',30,'Drinks','']]},
+    ['Samosa',30,'Snacks',''],['Bajji',40,'Snacks',''],
+    ['Chapati + Curry',120,'Dinner',''],['Paneer Butter Masala',220,'Dinner',''],
+    ['Cold Drink',40,'Drinks',''],['Filter Coffee',30,'Drinks',''],
+    ['Gulab Jamun',60,'Sweets','']]},
+  panshop:{label:'Pan Shop catalogue',items:[
+    ['Sweet Pan',30,'Sweet Pan','Meetha pan'],['Chocolate Pan',60,'Sweet Pan',''],
+    ['Special Masala Pan',70,'Special Pan',''],['Royal Special Pan',100,'Special Pan',''],
+    ['Fire Pan',80,'Fire Pan','Flaming pan - show item'],
+    ['Masala Pan',40,'Masala Pan',''],['Sada Pan',20,'Masala Pan',''],
+    ['Cold Drink',20,'Cold Drinks',''],['Masala Soda',30,'Cold Drinks',''],
+    ['Chocolate',20,'Chocolates',''],['Dairy Milk',40,'Chocolates','']]},
   jewellery:{label:'Jewellery catalogue',items:[
     ['Temple Necklace',1499,'Necklace','1 gram gold'],['Lakshmi Haram',2499,'Necklace','1 gram gold'],
     ['Gold Ring',799,'Rings',''],['Jhumka Earrings',999,'Earrings',''],
     ['Bangles Set',1299,'Bangles',''],['Anklets',599,'Anklets','']]},
+  bikeservice:{label:'Bike Service catalogue',items:[
+    ['General Service',499,'General Service','Full checkup + wash'],['Premium Service',999,'General Service',''],
+    ['Engine Oil Change',649,'Engine Oil','Oil + labour'],['Oil Filter',199,'Engine Oil',''],
+    ['Brake Pad Change',399,'Brake',''],['Brake Shoe Change',349,'Brake',''],
+    ['Chain & Sprocket Kit',1499,'Chain & Sprocket',''],['Chain Lubrication',149,'Chain & Sprocket',''],
+    ['Tyre Puncture',100,'Tyre',''],['New Tyre',2499,'Tyre','Price by size'],
+    ['Battery Check',0,'Battery','Free check'],['New Battery',1899,'Battery','With warranty'],
+    ['Bike Wash',199,'Washing',''],['Foam Wash + Polish',399,'Washing',''],
+    ['Air Filter',299,'Spare Parts',''],['Spark Plug',249,'Spare Parts','']]},
   salon:{label:'Salon services',items:[
     ['Haircut',299,'Hair',''],['Beard Trim',149,'Hair',''],['Facial',999,'Skin',''],
     ['Hair Colour',1499,'Hair',''],['Manicure',499,'Nails',''],['Bridal Package',9999,'Packages','']]},
@@ -32,6 +51,17 @@ const TEMPLATES = {
   coaching:{label:'Coaching courses',items:[
     ['Maths (Monthly)',2000,'Courses',''],['Science (Monthly)',2000,'Courses',''],
     ['English Speaking',3000,'Courses',''],['Demo Class',0,'Free','First class free']]},
+};
+const CATEGORIES_BY_TYPE = {
+  restaurant:['Breakfast','Lunch','Snacks','Dinner','Drinks','Sweets'],
+  jewellery:['Necklace','Rings','Earrings','Bangles','Anklets'],
+  panshop:['Sweet Pan','Special Pan','Fire Pan','Masala Pan','Cold Drinks','Chocolates'],
+  bikeservice:['General Service','Engine Oil','Brake','Chain & Sprocket','Tyre','Battery','Washing','Spare Parts'],
+  salon:['Hair','Skin','Nails','Packages'],
+  kirana:['Groceries','Dairy','Home Care','Personal Care'],
+  clinic:['Consultation','Tests','Care'],
+  coaching:['Courses','Free'],
+  other:['General'],
 };
 const CSV_EXAMPLE = 'name,price,category,description,image_url\nMasala Dosa,80,Breakfast,Crispy dosa,\nChicken Biryani,249,Lunch,Hyderabadi dum,https://example.com/biryani.jpg';
 
@@ -87,6 +117,8 @@ export default function App(){
  const [itemForm,setItemForm]=useState(emptyItem);
  const [editingItemId,setEditingItemId]=useState(null);
  const [catalogClientId,setCatalogClientId]=useState(null);
+ const [catalogCategory,setCatalogCategory]=useState('All');
+ const [useCustomCategory,setUseCustomCategory]=useState(false);
  const [templateChoice,setTemplateChoice]=useState('restaurant');
  const [csvText,setCsvText]=useState('');
  const [importMsg,setImportMsg]=useState('');
@@ -107,6 +139,14 @@ export default function App(){
  const catalogClient = clients.find(c=>c.id===catalogClientId) || selectedClient;
  const demoItems = useMemo(()=> selectedClient ? menu.filter(m=>m.client_id===selectedClient.id && m.available!==false) : [],[menu,selectedClient]);
  const demoCategories = ['All',...new Set(demoItems.map(m=>m.category||'General'))];
+ const catalogItems = catalogClient ? menu.filter(m=>m.client_id===catalogClient.id) : [];
+ const categoryOptions = [...new Set([
+   ...(CATEGORIES_BY_TYPE[catalogClient?.shop_type]||[]),
+   ...(CATEGORIES_BY_TYPE[catalogClient?.template]||[]),
+   ...catalogItems.map(m=>m.category||'General'),
+ ])];
+ const catalogCategories = categoryOptions.filter(cat=>catalogItems.some(m=>(m.category||'General')===cat));
+ const shownCatalogCategories = catalogCategory==='All' ? catalogCategories : catalogCategories.filter(c=>c===catalogCategory);
  const shownDemoItems = demoCategory==='All' ? demoItems : demoItems.filter(m=>(m.category||'General')===demoCategory);
  const customers = useMemo(()=>{
    const map={};
@@ -163,18 +203,19 @@ export default function App(){
    e.target.value='';
  }
  function saveItem(e){ e.preventDefault(); if(!catalogClient||!itemForm.name.trim()) return;
-   const data={name:itemForm.name.trim(),price:Number(itemForm.price)||0,category:itemForm.category.trim()||'General',
+   const data={name:itemForm.name.trim(),price:Number(itemForm.price)||0,category:itemForm.category.trim()||categoryOptions[0]||'General',
      description:itemForm.description.trim(),image:itemForm.image.trim(),available:itemForm.available!==false};
    if(editingItemId) setMenu(m=>m.map(x=>x.id===editingItemId?{...x,...data,sample:false}:x));
    else setMenu(m=>[...m,{id:Date.now(),client_id:catalogClient.id,...data}]);
-   setItemForm(emptyItem); setEditingItemId(null);
+   setItemForm(emptyItem); setEditingItemId(null); setUseCustomCategory(false);
  }
  function editItem(m){ setEditingItemId(m.id);
    setItemForm({name:m.name,price:m.price,category:m.category||'',description:m.description||'',image:m.image||'',available:m.available!==false});
+   setUseCustomCategory(!!m.category && !categoryOptions.includes(m.category));
    window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
  }
  function deleteItem(m){ if(!window.confirm('Delete "'+m.name+'"?')) return;
-   setMenu(x=>x.filter(y=>y.id!==m.id)); if(editingItemId===m.id){setEditingItemId(null);setItemForm(emptyItem);} }
+   setMenu(x=>x.filter(y=>y.id!==m.id)); if(editingItemId===m.id){setEditingItemId(null);setItemForm(emptyItem);setUseCustomCategory(false);} }
  function toggleAvailable(m){ setMenu(x=>x.map(y=>y.id===m.id?{...y,available:y.available===false}:y)); }
 
  function importCSV(text){
@@ -290,7 +331,7 @@ export default function App(){
        <div style={{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}}>
          <button className="btn" style={{width:'auto',flex:1}} onClick={()=>editClient(c)}>✏️ Edit</button>
          <button className="btn" style={{width:'auto',flex:1,background:'#e7f6f0'}}
-           onClick={()=>{setCatalogClientId(c.id);setSelectedClientId(c.id);setTab('Catalog/Menu');}}>📦 Catalog</button>
+           onClick={()=>{setCatalogClientId(c.id);setSelectedClientId(c.id);setCatalogCategory('All');setTab('Catalog/Menu');}}>📦 Catalog</button>
          <button onClick={()=>deleteClient(c)} className="danger">🗑 Delete</button>
        </div></div>)}
      <form className="card" onSubmit={saveClient}><h3>{editingId?'Edit business':'Add business (manual entry)'}</h3>
@@ -299,7 +340,7 @@ export default function App(){
        <select value={form.shop_type} onChange={e=>setForm({...form,shop_type:e.target.value,template:TEMPLATES[e.target.value]?e.target.value:form.template})}>
          <option value="restaurant">Restaurant</option><option value="jewellery">Jewellery</option>
          <option value="salon">Salon</option><option value="kirana">Kirana</option>
-         <option value="clinic">Clinic</option><option value="coaching">Coaching</option><option value="other">Other</option>
+         <option value="clinic">Clinic</option><option value="coaching">Coaching</option><option value="panshop">Pan Shop</option><option value="bikeservice">Bike Service</option><option value="other">Other</option>
        </select>
        <input placeholder="WhatsApp number" value={form.whatsapp_number} onChange={e=>setForm({...form,whatsapp_number:e.target.value})}/>
        <input placeholder="Address / area" value={form.address} onChange={e=>setForm({...form,address:e.target.value})}/>
@@ -323,7 +364,7 @@ export default function App(){
    {tab==='Catalog/Menu' && <div>
      <div className="card"><h3>Catalog / Menu</h3>
        <label><b>Business select cheyandi:</b></label>
-       <select value={catalogClient?catalogClient.id:''} onChange={e=>setCatalogClientId(Number(e.target.value))}>
+       <select value={catalogClient?catalogClient.id:''} onChange={e=>{setCatalogClientId(Number(e.target.value));setCatalogCategory('All');setUseCustomCategory(false);}}>
          {clients.map(c=><option key={c.id} value={c.id}>{c.shop_name}</option>)}
        </select>
        {clients.length===0 && <p>No clients yet — Clients tab lo mundu add cheyandi.</p>}
@@ -350,8 +391,18 @@ export default function App(){
        {importMsg && <p><b>{importMsg}</b></p>}
      </div>
 
-     <div className="card"><h3>{catalogClient.shop_name} — items</h3>
-       {menu.filter(m=>m.client_id===catalogClient.id).map(m=>
+     <div className="card"><h3>{catalogClient.shop_name} — items by category</h3>
+       <p>Category button tap chesthe aa category items matrame kanipistayi. All ante anni categories headings tho kanipistayi.</p>
+       <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}}>
+         {['All',...catalogCategories].map(cat=><button key={cat} onClick={()=>setCatalogCategory(cat)}
+           style={{padding:'8px 12px',borderRadius:20,border:'1px solid #128c7e',fontWeight:700,
+             background:catalogCategory===cat?'#128c7e':'#fff',color:catalogCategory===cat?'#fff':'#128c7e'}}>
+           {cat}{cat!=='All'?' ('+catalogItems.filter(m=>(m.category||'General')===cat).length+')':''}</button>)}
+       </div>
+       {shownCatalogCategories.map(cat=><div key={cat}>
+         <div style={{background:'#128c7e',color:'#fff',fontWeight:800,padding:'8px 12px',borderRadius:10,margin:'12px 0 4px'}}>
+           {cat} · {catalogItems.filter(m=>(m.category||'General')===cat).length} items</div>
+         {catalogItems.filter(m=>(m.category||'General')===cat).map(m=>
          <div key={m.id} className="row" style={{padding:'8px 0',borderBottom:'1px solid #eee',opacity:m.available===false?0.55:1}}>
            <span style={{display:'flex',gap:10,alignItems:'center'}}><Thumb m={m}/>
              <span><b>{m.name}</b>{m.sample?' (sample)':''}<br/>
@@ -363,7 +414,8 @@ export default function App(){
              <button className="danger" onClick={()=>deleteItem(m)}>🗑</button>
            </span>
          </div>)}
-       {menu.filter(m=>m.client_id===catalogClient.id).length===0 && <p>No items yet — template apply cheyandi, CSV import cheyandi, leka kindha add cheyandi.</p>}
+       </div>)}
+       {catalogItems.length===0 && <p>No items yet — template apply cheyandi, CSV import cheyandi, leka kindha add cheyandi.</p>}
      </div>
 
      <form className="card" onSubmit={saveItem}><h3>{editingItemId?'Edit product/service':'Add product/service'}</h3>
@@ -371,8 +423,15 @@ export default function App(){
          onChange={e=>setItemForm({...itemForm,name:e.target.value})}/>
        <input placeholder="Price ₹" type="number" min="0" value={itemForm.price}
          onChange={e=>setItemForm({...itemForm,price:e.target.value})}/>
-       <input placeholder="Category (ex: Breakfast / Necklace)" value={itemForm.category}
-         onChange={e=>setItemForm({...itemForm,category:e.target.value})}/>
+       <label><b>Category select cheyandi:</b></label>
+       <select value={useCustomCategory?'__custom__':(itemForm.category||categoryOptions[0]||'General')}
+         onChange={e=>{ if(e.target.value==='__custom__'){setUseCustomCategory(true);setItemForm({...itemForm,category:''});}
+           else {setUseCustomCategory(false);setItemForm({...itemForm,category:e.target.value});} }}>
+         {categoryOptions.map(cat=><option key={cat} value={cat}>{cat}</option>)}
+         <option value="__custom__">✏️ Custom category (type cheyandi)</option>
+       </select>
+       {useCustomCategory && <input required placeholder="Custom category peru (ex: Breakfast / Sweet Pan)" value={itemForm.category}
+         onChange={e=>setItemForm({...itemForm,category:e.target.value})}/>}
        <input placeholder="Description (optional)" value={itemForm.description}
          onChange={e=>setItemForm({...itemForm,description:e.target.value})}/>
        <label><b>📷 Product photo upload:</b></label>
@@ -388,7 +447,7 @@ export default function App(){
        </label>
        <button className="btn">{editingItemId?'Save changes':'+ Add item'}</button>
        {editingItemId && <button type="button" className="ghost"
-         onClick={()=>{setEditingItemId(null);setItemForm(emptyItem);}}>Cancel edit</button>}
+         onClick={()=>{setEditingItemId(null);setItemForm(emptyItem);setUseCustomCategory(false);}}>Cancel edit</button>}
      </form>
      </>}
    </div>}
