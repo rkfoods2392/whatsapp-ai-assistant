@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: whatsapp-ai-assistant-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: WHATSAPP_PROVIDER
+        value: interakt
+      - key: WHATSAPP_API_KEY
+        sync: false
