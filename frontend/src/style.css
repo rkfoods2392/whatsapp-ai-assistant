@@ -6,7 +6,10 @@ nav button.on{background:#25d366;font-weight:700}
 main{padding:16px;max-width:900px;margin:auto}.card{background:#fff;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 1px 4px #0002}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .big{font-size:28px;font-weight:800}.demo{background:#fff3cd;padding:10px;border-radius:10px;font-weight:700}
-input,select{width:100%;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:10px;font-size:16px}
+input,select,textarea{width:100%;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:10px;font-size:16px;font-family:inherit}
+button{padding:10px 14px;border-radius:10px;border:1px solid #ddd;background:#fff;cursor:pointer;font-size:15px}
+.danger{background:#fee2e2;color:#991b1b;border:1px solid #fecaca;border-radius:10px;padding:10px 14px;font-weight:700}
+.ghost{margin-top:8px;width:100%;padding:11px;border-radius:10px;border:1px solid #ddd;background:#fff;font-weight:700}
 .btn{background:#25d366;border:0;padding:13px 18px;border-radius:12px;font-weight:800;font-size:16px;cursor:pointer;width:100%}
 .chat{background:#ece5dd;border-radius:14px;padding:14px}.msg{background:#fff;padding:10px 12px;border-radius:12px;margin:8px 0;max-width:85%}
 .msg.me{background:#dcf8c6;margin-left:auto}.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
