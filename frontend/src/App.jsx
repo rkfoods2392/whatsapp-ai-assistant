@@ -14,11 +14,24 @@ const emptyItem = {name:'',price:'',category:'',description:'',image:'',availabl
 const TEMPLATES = {
   restaurant:{label:'Restaurant menu',items:[
     ['Masala Dosa',80,'Breakfast','Crispy dosa with masala'],['Idly (2 pc)',40,'Breakfast','With chutney & sambar'],
-    ['Chicken Biryani',249,'Lunch','Hyderabadi dum biryani'],['Veg Fried Rice',149,'Lunch',''],
+    ['Veg Meals',149,'Lunch','Rice, curry, dal, curd'],['Chicken Curry + Rice',229,'Lunch',''],
     ['Samosa',30,'Snacks',''],['Bajji',40,'Snacks',''],
     ['Chapati + Curry',120,'Dinner',''],['Paneer Butter Masala',220,'Dinner',''],
-    ['Cold Drink',40,'Drinks',''],['Filter Coffee',30,'Drinks',''],
-    ['Gulab Jamun',60,'Sweets','']]},
+    ['Chicken Biryani',249,'Biryani & Rice','Hyderabadi dum biryani'],['Mutton Biryani',349,'Biryani & Rice',''],['Veg Fried Rice',149,'Biryani & Rice',''],
+    ['Hakka Noodles',169,'Chinese',''],['Chilli Chicken',249,'Chinese',''],['Manchuria',179,'Chinese',''],
+    ['Butter Naan',60,'Tandoori & Roti',''],['Tandoori Chicken (Half)',299,'Tandoori & Roti',''],['Rumali Roti',40,'Tandoori & Roti',''],
+    ['Pesarattu',90,'South Indian',''],['Uttapam',100,'South Indian',''],['Pongal',80,'South Indian',''],
+    ['Dal Tadka',180,'North Indian',''],['Butter Chicken',299,'North Indian',''],['Palak Paneer',220,'North Indian',''],
+    ['Veg Sandwich',99,'Fast Food',''],['French Fries',120,'Fast Food',''],['Pav Bhaji',140,'Fast Food',''],
+    ['Veg Pizza',249,'Pizza & Burger',''],['Chicken Burger',149,'Pizza & Burger',''],
+    ['Orange Juice',80,'Juices & Shakes','Fresh'],['Mango Shake',120,'Juices & Shakes',''],['Cold Coffee',130,'Juices & Shakes',''],
+    ['Vanilla Ice Cream',80,'Ice Cream',''],['Chocolate Ice Cream',100,'Ice Cream',''],
+    ['Gulab Jamun',60,'Sweets',''],['Double Ka Meetha',90,'Sweets',''],
+    ['Filter Coffee',30,'Tea & Coffee',''],['Masala Tea',30,'Tea & Coffee',''],
+    ['Sweet Corn Soup',120,'Soups',''],['Hot & Sour Soup',140,'Soups',''],
+    ['Chicken 65',249,'Starters',''],['Paneer Tikka',229,'Starters',''],['Apollo Fish',299,'Starters',''],
+    ['Chicken Curry',260,'Main Course',''],['Mutton Curry',340,'Main Course',''],['Kadai Veg',200,'Main Course',''],
+    ['Family Biryani Combo',799,'Combos','Biryani + starter + drink'],['Lunch Combo',299,'Combos','Meals + sweet + drink']]},
   panshop:{label:'Pan Shop catalogue',items:[
     ['Sweet Pan',30,'Sweet Pan','Meetha pan'],['Chocolate Pan',60,'Sweet Pan',''],
     ['Special Masala Pan',70,'Special Pan',''],['Royal Special Pan',100,'Special Pan',''],
@@ -53,7 +66,7 @@ const TEMPLATES = {
     ['English Speaking',3000,'Courses',''],['Demo Class',0,'Free','First class free']]},
 };
 const CATEGORIES_BY_TYPE = {
-  restaurant:['Breakfast','Lunch','Snacks','Dinner','Drinks','Sweets'],
+  restaurant:['Breakfast','Lunch','Snacks','Dinner','Biryani & Rice','Chinese','Tandoori & Roti','South Indian','North Indian','Fast Food','Pizza & Burger','Juices & Shakes','Ice Cream','Sweets','Tea & Coffee','Soups','Starters','Main Course','Combos'],
   jewellery:['Necklace','Rings','Earrings','Bangles','Anklets'],
   panshop:['Sweet Pan','Special Pan','Fire Pan','Masala Pan','Cold Drinks','Chocolates'],
   bikeservice:['General Service','Engine Oil','Brake','Chain & Sprocket','Tyre','Battery','Washing','Spare Parts'],
