@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-const seedClients = [{id:1,shop_name:'RK Foods',shop_type:'restaurant',owner_name:'Rama Krishna',whatsapp_number:'9515543247',address:'Nandhi Nagar, Road No 14, Banjara Hills',timings:'Morning 7 AM to 12 PM',plan:'trial',plan_tier:'starter',plan_duration:'monthly',status:'trial',template:'restaurant',trial_start:'2026-12-20',trial_end:'2026-12-26',setup_fee:4000,monthly_fee:2500,plan_total:2500,amount_due:6500,due_date:'2026-12-27',renewal_date:'2027-01-27',grace_days:3,service_stopped:false,reminder_count:0,last_reminder:'',delivery_available:true,delivery_radius_km:3,delivery_charge:30,free_delivery_above:300,min_order:100,delivery_time_mins:30,pickup_available:true,latitude:17.415,longitude:78.434,maps_url:'',location_note:'Approximate Banjara Hills location — exact shop location confirm cheyandi'}];
+const seedClients = [{id:1,shop_name:'RK Foods',shop_type:'restaurant',owner_name:'Rama Krishna',whatsapp_number:'9515543247',address:'Nandhi Nagar, Road No 14, Banjara Hills',timings:'Morning 7 AM to 12 PM',plan:'trial',plan_tier:'starter',plan_duration:'monthly',status:'trial',template:'restaurant',trial_start:'2026-12-20',trial_end:'2026-12-26',setup_fee:4000,monthly_fee:2500,plan_total:2500,amount_due:6500,due_date:'2026-12-27',renewal_date:'2027-01-27',grace_days:3,service_stopped:false,reminder_count:0,last_reminder:'',delivery_available:true,delivery_radius_km:3,delivery_charge:30,free_delivery_above:300,min_order:100,delivery_time_mins:30,pickup_available:true,latitude:17.415,longitude:78.434,maps_url:'',location_note:'Approximate Banjara Hills location — exact shop location confirm cheyandi',payment_mode:'both',client_upi_id:'',client_qr_image:'',client_account_holder:'RK Foods'}];
 // Pricing by business category
 const PRICING={
  A:{label:'Group A — Food/Restaurant, Salon, Bike Service, Flower Bouquet, Clinic',setup:4000,monthly:2500,tiers:{starter:2500,growth:4000,pro:6000}},
@@ -24,6 +24,10 @@ const deliveryText=c=>{const d=deliveryOf(c);const parts=[];
  else parts.push('🛵 Delivery ledu');
  if(d.pickup_available!==false)parts.push('🏪 Pickup available');
  return parts.join(' · ');};
+const PAYMENT_MODES={online:'💳 Online Only (UPI) — COD ledu',cod:'💵 COD Only (Cash on Delivery)',both:'💳 Online (UPI) + 💵 COD rendu'};
+const paymentModeOf=c=>['online','cod','both'].includes(c?.payment_mode)?c.payment_mode:'both';
+const paymentText=c=>paymentModeOf(c)==='online'?'💳 Payment: Online Only (UPI) — COD ledu':paymentModeOf(c)==='cod'?'💵 Payment: COD Only (delivery appudu cash)':'💳 Payment: Online (UPI) / 💵 COD rendu available';
+const orderUpiLink=(c,total)=>c?.client_upi_id?`upi://pay?pa=${encodeURIComponent(c.client_upi_id)}&pn=${encodeURIComponent(c.client_account_holder||c.shop_name||'Shop')}&am=${total}&cu=INR&tn=${encodeURIComponent((c.shop_name||'Shop')+' order payment')}`:'';
 const validGeo=(lat,lng)=>lat!==''&&lng!==''&&lat!=null&&lng!=null&&isFinite(Number(lat))&&isFinite(Number(lng))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lng))<=180;
 const mapsLinkFor=c=>{if(!c)return '';if(c.maps_url)return c.maps_url;return validGeo(c.latitude,c.longitude)?`https://www.google.com/maps?q=${Number(c.latitude)},${Number(c.longitude)}`:'';};
 const parseMapsLink=url=>{const t=String(url||'');const m=t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||t.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/)||t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);return m?{latitude:Number(m[1]),longitude:Number(m[2])}:null;};
@@ -46,7 +50,7 @@ function migrateClient(c0){const c={...c0};const start=c.trial_start||todayStr()
  const monthly=oldDefault||c.monthly_fee==null?pr.tiers[tier]:Number(c.monthly_fee);
  const planTotal=planTotalFor(monthly,dur);
  const amountDue=oldDefault||c.amount_due==null?setup+planTotal:Number(c.amount_due);
- return {...c,trial_start:start,trial_end:trialEnd,plan_tier:tier,plan_duration:dur,setup_fee:setup,monthly_fee:monthly,plan_total:planTotal,amount_due:amountDue,due_date:due,renewal_date:c.renewal_date&&!oldDefault?c.renewal_date:addMonths(due,DURATIONS[dur].months),grace_days:c.grace_days??3,service_stopped:!!c.service_stopped,reminder_count:c.reminder_count||0,last_reminder:c.last_reminder||'',delivery_available:c.delivery_available!==false,delivery_radius_km:Number(c.delivery_radius_km??3),delivery_charge:Number(c.delivery_charge??30),free_delivery_above:Number(c.free_delivery_above??300),min_order:Number(c.min_order??100),delivery_time_mins:Number(c.delivery_time_mins??30),pickup_available:c.pickup_available!==false,latitude:c.latitude??((c.shop_name==='RK Foods'&&c.whatsapp_number==='9515543247')?17.415:''),longitude:c.longitude??((c.shop_name==='RK Foods'&&c.whatsapp_number==='9515543247')?78.434:''),maps_url:c.maps_url||'',location_note:c.location_note||((c.shop_name==='RK Foods'&&c.whatsapp_number==='9515543247')?'Approximate Banjara Hills location — exact shop location confirm cheyandi':'')};}
+ return {...c,trial_start:start,trial_end:trialEnd,plan_tier:tier,plan_duration:dur,setup_fee:setup,monthly_fee:monthly,plan_total:planTotal,amount_due:amountDue,due_date:due,renewal_date:c.renewal_date&&!oldDefault?c.renewal_date:addMonths(due,DURATIONS[dur].months),grace_days:c.grace_days??3,service_stopped:!!c.service_stopped,reminder_count:c.reminder_count||0,last_reminder:c.last_reminder||'',delivery_available:c.delivery_available!==false,delivery_radius_km:Number(c.delivery_radius_km??3),delivery_charge:Number(c.delivery_charge??30),free_delivery_above:Number(c.free_delivery_above??300),min_order:Number(c.min_order??100),delivery_time_mins:Number(c.delivery_time_mins??30),pickup_available:c.pickup_available!==false,latitude:c.latitude??((c.shop_name==='RK Foods'&&c.whatsapp_number==='9515543247')?17.415:''),longitude:c.longitude??((c.shop_name==='RK Foods'&&c.whatsapp_number==='9515543247')?78.434:''),maps_url:c.maps_url||'',location_note:c.location_note||((c.shop_name==='RK Foods'&&c.whatsapp_number==='9515543247')?'Approximate Banjara Hills location — exact shop location confirm cheyandi':''),payment_mode:paymentModeOf(c),client_upi_id:c.client_upi_id||'',client_qr_image:c.client_qr_image||'',client_account_holder:c.client_account_holder||c.shop_name||''};}
 const seedMenu = [
  {id:1,client_id:1,name:'Idly',price:30,category:'Breakfast',description:'Soft idly with chutney & sambar',image:'',available:true},
  {id:2,client_id:1,name:'Poori',price:40,category:'Breakfast',description:'Poori with curry',image:'',available:true},
@@ -54,7 +58,7 @@ const seedMenu = [
  {id:4,client_id:1,name:'Wada',price:40,category:'Breakfast',description:'Crispy wada',image:'',available:true}];
 const seedBiz = {business_name:'Your AI Automation Business',owner:'Ramesh',city:'Hyderabad',whatsapp_number:'9963886097',upi_id:'',phonepe_number:'9963886097',gpay_number:'9963886097',paytm_number:'',account_holder:'Ramesh',qr_image:''};
 const tabs = ['Pitch & Demo','Dashboard','Clients','Catalog/Menu','Orders','Customers','Reports','Client Reports','Pricing','Settings'];
-const emptyForm = {shop_name:'',owner_name:'',whatsapp_number:'',address:'',timings:'',shop_type:'restaurant',plan:'trial',plan_tier:'starter',plan_duration:'monthly',status:'trial',template:'restaurant',trial_start:todayStr(),trial_end:addDays(todayStr(),6),setup_fee:4000,monthly_fee:2500,plan_total:2500,amount_due:6500,due_date:addDays(todayStr(),7),renewal_date:addMonths(addDays(todayStr(),7),1),grace_days:3,delivery_available:true,delivery_radius_km:3,delivery_charge:30,free_delivery_above:300,min_order:100,delivery_time_mins:30,pickup_available:true,latitude:'',longitude:'',maps_url:'',location_note:''};
+const emptyForm = {shop_name:'',owner_name:'',whatsapp_number:'',address:'',timings:'',shop_type:'restaurant',plan:'trial',plan_tier:'starter',plan_duration:'monthly',status:'trial',template:'restaurant',trial_start:todayStr(),trial_end:addDays(todayStr(),6),setup_fee:4000,monthly_fee:2500,plan_total:2500,amount_due:6500,due_date:addDays(todayStr(),7),renewal_date:addMonths(addDays(todayStr(),7),1),grace_days:3,delivery_available:true,delivery_radius_km:3,delivery_charge:30,free_delivery_above:300,min_order:100,delivery_time_mins:30,pickup_available:true,latitude:'',longitude:'',maps_url:'',location_note:'',payment_mode:'both',client_upi_id:'',client_qr_image:'',client_account_holder:''};
 const emptyItem = {name:'',price:'',category:'',description:'',image:'',available:true};
 
 const TEMPLATES = {
@@ -200,6 +204,8 @@ export default function App(){
  const [selectedClientId,setSelectedClientId]=useState(()=>load('clients',seedClients)[0]?.id);
  const [demoCategory,setDemoCategory]=useState('All');
  const [demoFulfillment,setDemoFulfillment]=useState('delivery');
+ const [demoPayment,setDemoPayment]=useState('online');
+ const [lastOrderPay,setLastOrderPay]=useState(null);
  const [chat,setChat]=useState([{from:'ai',text:'Namaste! Menu chudandi, item tap cheste order avuthundi.'}]);
  const [form,setForm]=useState(emptyForm);
  const [editingId,setEditingId]=useState(null);
@@ -316,20 +322,21 @@ export default function App(){
      alert(`⚠️ Delivery radius bayata: ${dist.toFixed(1)} km (radius ${d.delivery_radius_km} km). Pickup select cheyandi.`); return; }
    const distNote=dist!=null?` Mee location shop nundi ${dist.toFixed(1)} km — delivery radius (${d.delivery_radius_km} km) lopale undi ✅.`:'';
    const addrNote=demoLoc.address?` Address: ${demoLoc.address}${demoLoc.landmark?', Landmark: '+demoLoc.landmark:''}.`:'';
+   const mode=paymentModeOf(selectedClient); const payMethod=mode==='online'?'online':mode==='cod'?'cod':demoPayment; const payNote=payMethod==='online'?` 💳 Payment: Online UPI lo pay cheyandi${mode==='online'?' (COD ledu — Online Only)':''}.${selectedClient.client_upi_id?' UPI ID: '+selectedClient.client_upi_id+'. Kindha Pay Now button / QR chudandi.':' Shop UPI ID inka add cheyaledu — shop confirm chestharu.'} Payment ayyaka screenshot pampandi, shop confirm chestharu.`:' 💵 Payment: COD — delivery/pickup appudu cash ivvandi.';
    const how=wantDelivery?`Delivery (${d.delivery_radius_km} km radius, ~${d.delivery_time_mins} mins)`:'Pickup (shop ki vachi teesukondi)';
    setChat(c=>[...c,{from:'me',text:`1 ${item.name} kavali (${wantDelivery?'Delivery':'Pickup'})`},
-     {from:'ai',text:`Ok! 1 x ${item.name} = ₹${subtotal}${wantDelivery?(charge>0?` + delivery charge ₹${charge}`:' + FREE delivery'):''} = Total ₹${total}. ${how}.${minNote} Mee peru, phone, address cheppandi. Order confirm chestha.${distNote}${addrNote}`}]);
+     {from:'ai',text:`Ok! 1 x ${item.name} = ₹${subtotal}${wantDelivery?(charge>0?` + delivery charge ₹${charge}`:' + FREE delivery'):''} = Total ₹${total}. ${how}.${minNote} Mee peru, phone, address cheppandi. Order confirm chestha.${distNote}${addrNote}${payNote}`}]);
    setOrders(o=>[{id:Date.now(),client_id:item.client_id,customer_name:'Demo Customer',customer_phone:'',
-     items:[{name:item.name,qty:1,price:item.price}],subtotal,delivery_charge:charge,fulfillment:wantDelivery?'delivery':'pickup',customer_address:demoLoc.address,customer_landmark:demoLoc.landmark,customer_latitude:demoLoc.latitude,customer_longitude:demoLoc.longitude,distance_km:dist!=null?+dist.toFixed(2):null,within_radius:dist!=null?dist<=Number(d.delivery_radius_km||0):null,total,status:'pending',source:'demo',
-     created_at:new Date().toISOString()},...o]);
+     items:[{name:item.name,qty:1,price:item.price}],subtotal,delivery_charge:charge,fulfillment:wantDelivery?'delivery':'pickup',customer_address:demoLoc.address,customer_landmark:demoLoc.landmark,customer_latitude:demoLoc.latitude,customer_longitude:demoLoc.longitude,distance_km:dist!=null?+dist.toFixed(2):null,within_radius:dist!=null?dist<=Number(d.delivery_radius_km||0):null,total,status:'pending',source:'demo',payment_method:payMethod,payment_status:'pending',
+     created_at:new Date().toISOString()},...o]); setLastOrderPay({client:selectedClient,total,payMethod});
  }
  function pickClient(id){ setSelectedClientId(id); setDemoCategory('All');
    const c=clients.find(x=>x.id===id);
-   if(c){setDemoFulfillment(deliveryOf(c).delivery_available!==false?'delivery':'pickup');setChat([{from:'ai',text:`Namaste! ${c.shop_name} ki swagatam. ${c.timings||''} ${deliveryText(c)}. Menu chudandi.`}]);}
+   if(c){setDemoFulfillment(deliveryOf(c).delivery_available!==false?'delivery':'pickup');setDemoPayment(paymentModeOf(c)==='cod'?'cod':'online');setLastOrderPay(null);setChat([{from:'ai',text:`Namaste! ${c.shop_name} ki swagatam. ${c.timings||''} ${deliveryText(c)}. ${paymentText(c)}. Menu chudandi.`}]);}
  }
 
  function saveClient(e){ e.preventDefault();
-   const dur=DURATIONS[form.plan_duration]?form.plan_duration:'monthly'; const clean={...form,plan_tier:TIER_LABEL[form.plan_tier]?form.plan_tier:'starter',plan_duration:dur,setup_fee:Number(form.setup_fee)||0,monthly_fee:Number(form.monthly_fee)||0,plan_total:planTotalFor(form.monthly_fee,dur),amount_due:Number(form.amount_due)||0,renewal_date:addMonths(form.due_date||addDays(form.trial_end,1),DURATIONS[dur].months),grace_days:Number(form.grace_days)||0,delivery_available:form.delivery_available!==false,delivery_radius_km:Number(form.delivery_radius_km)||0,delivery_charge:Number(form.delivery_charge)||0,free_delivery_above:Number(form.free_delivery_above)||0,min_order:Number(form.min_order)||0,delivery_time_mins:Number(form.delivery_time_mins)||0,pickup_available:form.pickup_available!==false,latitude:form.latitude===''?'':Number(form.latitude),longitude:form.longitude===''?'':Number(form.longitude),maps_url:(form.maps_url||'').trim(),location_note:form.location_note||''};
+   const dur=DURATIONS[form.plan_duration]?form.plan_duration:'monthly'; const clean={...form,plan_tier:TIER_LABEL[form.plan_tier]?form.plan_tier:'starter',plan_duration:dur,setup_fee:Number(form.setup_fee)||0,monthly_fee:Number(form.monthly_fee)||0,plan_total:planTotalFor(form.monthly_fee,dur),amount_due:Number(form.amount_due)||0,renewal_date:addMonths(form.due_date||addDays(form.trial_end,1),DURATIONS[dur].months),grace_days:Number(form.grace_days)||0,delivery_available:form.delivery_available!==false,delivery_radius_km:Number(form.delivery_radius_km)||0,delivery_charge:Number(form.delivery_charge)||0,free_delivery_above:Number(form.free_delivery_above)||0,min_order:Number(form.min_order)||0,delivery_time_mins:Number(form.delivery_time_mins)||0,pickup_available:form.pickup_available!==false,latitude:form.latitude===''?'':Number(form.latitude),longitude:form.longitude===''?'':Number(form.longitude),maps_url:(form.maps_url||'').trim(),location_note:form.location_note||'',payment_mode:paymentModeOf(form),client_upi_id:(form.client_upi_id||'').trim(),client_qr_image:form.client_qr_image||'',client_account_holder:form.client_account_holder||form.shop_name||''};
    if(clean.maps_url&&!validGeo(clean.latitude,clean.longitude)){const g=parseMapsLink(clean.maps_url);if(g){clean.latitude=g.latitude;clean.longitude=g.longitude;}}
    if(editingId){ setClients(x=>x.map(c=>c.id===editingId?{...c,...clean}:c)); alert('Client updated: '+form.shop_name); }
    else { const c=migrateClient({id:Date.now(),...clean,service_stopped:false,reminder_count:0,last_reminder:''}); setClients(x=>[...x,c]); setSelectedClientId(c.id); alert('Client added: '+form.shop_name); }
@@ -338,7 +345,7 @@ export default function App(){
  function editClient(c){ setEditingId(c.id);
    setForm({shop_name:c.shop_name||'',owner_name:c.owner_name||'',whatsapp_number:c.whatsapp_number||'',
      address:c.address||'',timings:c.timings||'',shop_type:c.shop_type||'restaurant',
-     plan:c.plan||'trial',plan_tier:c.plan_tier||'starter',plan_duration:c.plan_duration||'monthly',status:c.status||'trial',template:c.template||'restaurant',trial_start:c.trial_start||todayStr(),trial_end:c.trial_end||'',setup_fee:c.setup_fee??pricingForType(c.shop_type).setup,monthly_fee:c.monthly_fee??pricingForType(c.shop_type).monthly,plan_total:c.plan_total??planTotalFor(c.monthly_fee,c.plan_duration),amount_due:c.amount_due??6500,due_date:c.due_date||'',renewal_date:c.renewal_date||'',grace_days:c.grace_days??3,delivery_available:c.delivery_available!==false,delivery_radius_km:c.delivery_radius_km??3,delivery_charge:c.delivery_charge??30,free_delivery_above:c.free_delivery_above??300,min_order:c.min_order??100,delivery_time_mins:c.delivery_time_mins??30,pickup_available:c.pickup_available!==false,latitude:c.latitude??'',longitude:c.longitude??'',maps_url:c.maps_url||'',location_note:c.location_note||''}); setGeoMsg('');
+     plan:c.plan||'trial',plan_tier:c.plan_tier||'starter',plan_duration:c.plan_duration||'monthly',status:c.status||'trial',template:c.template||'restaurant',trial_start:c.trial_start||todayStr(),trial_end:c.trial_end||'',setup_fee:c.setup_fee??pricingForType(c.shop_type).setup,monthly_fee:c.monthly_fee??pricingForType(c.shop_type).monthly,plan_total:c.plan_total??planTotalFor(c.monthly_fee,c.plan_duration),amount_due:c.amount_due??6500,due_date:c.due_date||'',renewal_date:c.renewal_date||'',grace_days:c.grace_days??3,delivery_available:c.delivery_available!==false,delivery_radius_km:c.delivery_radius_km??3,delivery_charge:c.delivery_charge??30,free_delivery_above:c.free_delivery_above??300,min_order:c.min_order??100,delivery_time_mins:c.delivery_time_mins??30,pickup_available:c.pickup_available!==false,latitude:c.latitude??'',longitude:c.longitude??'',maps_url:c.maps_url||'',location_note:c.location_note||'',payment_mode:paymentModeOf(c),client_upi_id:c.client_upi_id||'',client_qr_image:c.client_qr_image||'',client_account_holder:c.client_account_holder||''}); setGeoMsg('');
    setTab('Clients'); setTimeout(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'}),50);
  }
  function deleteClient(c){
@@ -412,6 +419,7 @@ export default function App(){
  }
 
  function setStatus(id,status){ setOrders(o=>o.map(x=>x.id===id?{...x,status}:x)); }
+ function setOrderPayment(id,payment_status){ setOrders(o=>o.map(x=>x.id===id?{...x,payment_status}:x)); }
  function deleteOrder(o){ if(window.confirm('Delete this order?')) setOrders(x=>x.filter(y=>y.id!==o.id)); }
  function addManualOrder(e){ e.preventDefault();
    const qty=Number(manualOrder.qty)||1, total=Number(manualOrder.total)||0;
@@ -456,6 +464,20 @@ export default function App(){
          {deliveryOf(selectedClient).pickup_available!==false && <button onClick={()=>setDemoFulfillment('pickup')} style={{flex:1,padding:'10px',borderRadius:10,border:'1px solid #128c7e',fontWeight:800,background:demoFulfillment==='pickup'?'#128c7e':'#fff',color:demoFulfillment==='pickup'?'#fff':'#128c7e'}}>🏪 Pickup</button>}
        </div>
        <small>Order tap chesthe delivery charge total lo add avuthundi (free delivery limit paina unte charge ledu).</small>
+      <div style={{marginTop:12,background:'#fff',border:'1px solid #bbf7d0',borderRadius:12,padding:10}}>
+        <b>💳 Payment option</b><br/><small>{paymentText(selectedClient)}</small>
+        <div style={{display:'flex',gap:8,marginTop:8,flexWrap:'wrap'}}>
+          {paymentModeOf(selectedClient)!=='cod' && <button onClick={()=>setDemoPayment('online')} style={{flex:1,padding:'10px',borderRadius:10,border:'1px solid #128c7e',fontWeight:800,background:demoPayment==='online'||paymentModeOf(selectedClient)==='online'?'#128c7e':'#fff',color:demoPayment==='online'||paymentModeOf(selectedClient)==='online'?'#fff':'#128c7e'}}>💳 Pay Online (UPI)</button>}
+          {paymentModeOf(selectedClient)!=='online' && <button onClick={()=>setDemoPayment('cod')} style={{flex:1,padding:'10px',borderRadius:10,border:'1px solid #128c7e',fontWeight:800,background:demoPayment==='cod'||paymentModeOf(selectedClient)==='cod'?'#128c7e':'#fff',color:demoPayment==='cod'||paymentModeOf(selectedClient)==='cod'?'#fff':'#128c7e'}}>💵 COD (Cash)</button>}
+        </div>
+        {paymentModeOf(selectedClient)==='online' && <p style={{margin:'8px 0 0'}}><b>⚠️ Ee shop lo COD ledu — Online payment matrame.</b></p>}
+        {paymentModeOf(selectedClient)!=='cod' && (selectedClient.client_upi_id?<p style={{margin:'8px 0 0'}}><small>Shop UPI ID: <b>{selectedClient.client_upi_id}</b>{selectedClient.client_account_holder?' · '+selectedClient.client_account_holder:''}</small></p>:<p style={{margin:'8px 0 0'}}><small>Shop UPI ID inka add cheyaledu — Clients → Edit lo add cheyandi.</small></p>)}
+        {paymentModeOf(selectedClient)!=='cod' && selectedClient.client_qr_image && <div style={{textAlign:'center',marginTop:8}}><img src={selectedClient.client_qr_image} alt="Shop payment QR" style={{width:180,height:180,objectFit:'contain',borderRadius:12,background:'#fff'}}/><br/><small>QR scan chesi pay cheyandi</small></div>}
+        {lastOrderPay && lastOrderPay.payMethod==='online' && <div style={{marginTop:10,background:'#f0fdf4',borderRadius:10,padding:10}}><b>Order total ₹{lastOrderPay.total} — ippudu pay cheyandi</b><br/>
+          {orderUpiLink(lastOrderPay.client,lastOrderPay.total)?<a className="btn" style={{display:'block',textAlign:'center',textDecoration:'none',marginTop:8}} href={orderUpiLink(lastOrderPay.client,lastOrderPay.total)}>💳 Pay Now ₹{lastOrderPay.total} (UPI)</a>:<small>UPI ID ledu, QR scan cheyandi leka shop ki call cheyandi.</small>}
+          <small>Payment ayyaka screenshot pampandi — shop Orders lo Paid ga confirm chestharu. Payment status ippudu: <b>Pending</b></small></div>}
+        {lastOrderPay && lastOrderPay.payMethod==='cod' && <p style={{marginTop:10}}><b>💵 COD select chesaru — delivery/pickup appudu ₹{lastOrderPay.total} cash ivvandi.</b></p>}
+      </div>
        <div style={{marginTop:10}}><b>🏪 {selectedClient.shop_name}</b> · {selectedClient.address}<br/><small>{locationText(selectedClient)}</small>
        {mapsLinkFor(selectedClient) && <div style={{marginTop:6}}><a href={mapsLinkFor(selectedClient)} target="_blank" rel="noreferrer"><button type="button">📍 Shop location — Google Maps lo chudandi</button></a></div>}
        </div>
@@ -510,7 +532,7 @@ export default function App(){
      {clients.length===0 && <div className="card">No clients yet. Kindha form lo add cheyandi.</div>}
      {clients.map(c=><div className="card" key={c.id}><b>{c.shop_name}</b> ({c.shop_type})<br/>
        Owner: {c.owner_name} · WhatsApp: {c.whatsapp_number}<br/>{c.address}<br/>
-       {c.timings}<br/>{deliveryText(c)}<br/>{locationText(c)}{mapsLinkFor(c)?<> · <a href={mapsLinkFor(c)} target="_blank" rel="noreferrer">📍 Google Maps</a></>:''}<br/>{TIER_LABEL[c.plan_tier]||'Starter'} · {(DURATIONS[c.plan_duration]||DURATIONS.monthly).label} · Setup ₹{c.setup_fee} + ₹{c.monthly_fee}/month · {c.status} · {menu.filter(m=>m.client_id===c.id).length} catalog items<br/>💰 Payment: <b>{payStatus(c)}</b> · Pending ₹{pendingFor(c)} · Due {c.due_date} · Renewal {c.renewal_date} · Trial {c.trial_start} to {c.trial_end}
+       {c.timings}<br/>{deliveryText(c)}<br/>{paymentText(c)}{c.client_upi_id?' · UPI: '+c.client_upi_id:''}<br/>{locationText(c)}{mapsLinkFor(c)?<> · <a href={mapsLinkFor(c)} target="_blank" rel="noreferrer">📍 Google Maps</a></>:''}<br/>{TIER_LABEL[c.plan_tier]||'Starter'} · {(DURATIONS[c.plan_duration]||DURATIONS.monthly).label} · Setup ₹{c.setup_fee} + ₹{c.monthly_fee}/month · {c.status} · {menu.filter(m=>m.client_id===c.id).length} catalog items<br/>💰 Payment: <b>{payStatus(c)}</b> · Pending ₹{pendingFor(c)} · Due {c.due_date} · Renewal {c.renewal_date} · Trial {c.trial_start} to {c.trial_end}
        <div style={{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}}>
          <button className="btn" style={{width:'auto',flex:1}} onClick={()=>editClient(c)}>✏️ Edit</button>
          <button className="btn" style={{width:'auto',flex:1,background:'#e7f6f0'}}
@@ -593,6 +615,22 @@ export default function App(){
        <label><b>Delivery time (minutes)</b></label><input type="number" min="0" value={form.delivery_time_mins} onChange={e=>setForm({...form,delivery_time_mins:e.target.value})}/>
        <label style={{display:'flex',gap:8,alignItems:'center',margin:'8px 0'}}><input type="checkbox" style={{width:'auto'}} checked={form.pickup_available!==false} onChange={e=>setForm({...form,pickup_available:e.target.checked})}/> Pickup available (customer shop ki vachi teesukovachu)</label>
        <p>Customer ki ila kanipisthundi: <b>{deliveryText(form)}</b></p>
+      <h4>💳 Customer payment settings</h4>
+      <p><small>Customer order place chesaka payment option kanipisthundi. Online Only select chesthe COD kanipinchadu.</small></p>
+      <label><b>Payment mode</b></label>
+      <select value={form.payment_mode||'both'} onChange={e=>setForm({...form,payment_mode:e.target.value})}>
+        <option value="online">💳 Online Only (UPI) — COD ledu</option>
+        <option value="cod">💵 COD Only (Cash on Delivery)</option>
+        <option value="both">💳 Online (UPI) + 💵 COD rendu</option>
+      </select>
+      {(form.payment_mode||'both')!=='cod' && <>
+      <label><b>Shop UPI ID</b></label><input value={form.client_upi_id||''} onChange={e=>setForm({...form,client_upi_id:e.target.value})} placeholder="Shop UPI ID (ex: shopname@okhdfcbank)"/>
+      <label><b>Account holder name</b></label><input value={form.client_account_holder||''} onChange={e=>setForm({...form,client_account_holder:e.target.value})} placeholder="Account holder / shop name"/>
+      <label><b>Shop payment QR photo upload:</b></label>
+      <input type="file" accept="image/*" onChange={e=>onItemImage(e,url=>setForm(f=>({...f,client_qr_image:url})))}/>
+      {form.client_qr_image && <div style={{margin:'8px 0',textAlign:'center'}}><img src={form.client_qr_image} alt="Shop QR" style={{width:180,height:180,objectFit:'contain',borderRadius:12,background:'#fff'}}/><br/><button type="button" className="ghost" onClick={()=>setForm({...form,client_qr_image:''})}>Remove QR</button></div>}
+      </>}
+      <p>Customer ki ila kanipisthundi: <b>{paymentText(form)}</b></p>
        <button className="btn">{editingId?'Save changes':'Add business (7-day trial)'}</button>
        {editingId && <button type="button" className="ghost" onClick={()=>{setEditingId(null);setForm(emptyForm);}}>Cancel edit</button>}
      </form>
@@ -610,7 +648,7 @@ export default function App(){
      {catalogClient && <>
      {isStopped(catalogClient) && <div className="demo">⛔ SERVICE STOPPED — payment pending, catalog customer ki pani cheyadu.</div>}
      <div className="card"><h3>🛵 Delivery settings — {catalogClient.shop_name}</h3>
-       <p><b>{deliveryText(catalogClient)}</b></p>
+       <p><b>{deliveryText(catalogClient)}</b><br/><b>{paymentText(catalogClient)}</b>{catalogClient.client_upi_id?' · UPI: '+catalogClient.client_upi_id:''}</p>
        <p><small>Radius / charge / free delivery / minimum order / time change cheyalante Clients tab lo Edit lo set cheyandi. Customer demo lo ee details kanipistayi, order total lo delivery charge add avuthundi.</small></p>
        <p>{locationText(catalogClient)}{mapsLinkFor(catalogClient)?<> · <a href={mapsLinkFor(catalogClient)} target="_blank" rel="noreferrer">📍 Google Maps lo chudandi</a></>:''}</p>
        <button className="ghost" onClick={()=>editClient(catalogClient)}>✏️ Delivery + geo location settings edit cheyandi</button>
@@ -717,10 +755,13 @@ export default function App(){
        <div>{(o.items||[]).map((i,x)=><span key={x}>{i.qty||1} x {i.name} </span>)}</div>
        {(o.customer_address||o.distance_km!=null) && <div><small>{o.customer_address?'📍 '+o.customer_address:''}{o.customer_landmark?', Landmark: '+o.customer_landmark:''}{o.distance_km!=null?' · Distance '+o.distance_km+' km ('+(o.within_radius?'radius lopala ✅':'radius bayata ❌')+')':''}</small></div>}
        {(o.fulfillment||o.delivery_charge!=null) && <div><small>{o.fulfillment==='pickup'?'🏪 Pickup':'🛵 Delivery'}{o.subtotal!=null?' · Items ₹'+o.subtotal:''}{o.delivery_charge!=null?' · Delivery charge ₹'+o.delivery_charge:''} · <b>Total ₹{o.total}</b></small></div>}
+       <div style={{marginTop:6}}><span style={{background:(o.payment_status||'pending')==='paid'?'#dcfce7':'#fef9c3',borderRadius:8,padding:'4px 8px',fontWeight:800}}>{o.payment_method==='cod'?'💵 COD':'💳 Online UPI'} · Payment {(o.payment_status||'pending')==='paid'?'✅ Paid':'⏳ Pending'}</span></div>
        <div style={{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}}>
          {['pending','confirmed','delivered','cancelled'].map(s=>
            <button key={s} onClick={()=>setStatus(o.id,s)}
              style={o.status===s?{background:'#25d366',fontWeight:800}:{}}>{s}</button>)}
+         <button onClick={()=>setOrderPayment(o.id,'paid')} style={(o.payment_status||'pending')==='paid'?{background:'#25d366',fontWeight:800}:{}}>✅ Mark Paid</button>
+         <button onClick={()=>setOrderPayment(o.id,'pending')} style={(o.payment_status||'pending')!=='paid'?{background:'#fde68a',fontWeight:800}:{}}>⏳ Pending</button>
          <button className="danger" onClick={()=>deleteOrder(o)}>🗑</button>
        </div></div>;})}
    </div>}
