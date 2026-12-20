@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-const seedClients = [{id:1,shop_name:'RK Foods',shop_type:'restaurant',owner_name:'Rama Krishna',whatsapp_number:'9515543247',address:'Nandhi Nagar, Road No 14, Banjara Hills',timings:'Morning 7 AM to 12 PM',plan:'trial',status:'trial',template:'restaurant'}];
+const seedClients = [{id:1,shop_name:'RK Foods',shop_type:'restaurant',owner_name:'Rama Krishna',whatsapp_number:'9515543247',address:'Nandhi Nagar, Road No 14, Banjara Hills',timings:'Morning 7 AM to 12 PM',plan:'trial',status:'trial',template:'restaurant',trial_start:'2026-12-20',trial_end:'2026-12-26',setup_fee:4999,monthly_fee:2999,amount_due:7998,due_date:'2026-12-27',grace_days:3,service_stopped:false,reminder_count:0,last_reminder:''}];
+const PLAN_FEES={trial:0,starter:2999,growth:4999,pro:7999};
+const todayStr=()=>new Date().toISOString().slice(0,10);
+const addDays=(d,n)=>{const x=new Date(d+'T00:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+function migrateClient(c){const start=c.trial_start||todayStr();return {trial_start:start,trial_end:c.trial_end||addDays(start,6),setup_fee:c.setup_fee??4999,monthly_fee:c.monthly_fee??(PLAN_FEES[c.plan]||2999),amount_due:c.amount_due??((c.setup_fee??4999)+(c.monthly_fee??(PLAN_FEES[c.plan]||2999))),due_date:c.due_date||addDays(c.trial_end||addDays(start,6),1),grace_days:c.grace_days??3,service_stopped:!!c.service_stopped,reminder_count:c.reminder_count||0,last_reminder:c.last_reminder||'',...c};}
 const seedMenu = [
  {id:1,client_id:1,name:'Idly',price:30,category:'Breakfast',description:'Soft idly with chutney & sambar',image:'',available:true},
  {id:2,client_id:1,name:'Poori',price:40,category:'Breakfast',description:'Poori with curry',image:'',available:true},
  {id:3,client_id:1,name:'Bonda',price:40,category:'Breakfast',description:'Hot bonda',image:'',available:true},
  {id:4,client_id:1,name:'Wada',price:40,category:'Breakfast',description:'Crispy wada',image:'',available:true}];
-const seedBiz = {business_name:'Your AI Automation Business',owner:'Ramesh',city:'Hyderabad',whatsapp_number:''};
-const tabs = ['Pitch & Demo','Dashboard','Clients','Catalog/Menu','Orders','Customers','Reports','Pricing','Settings'];
-const emptyForm = {shop_name:'',owner_name:'',whatsapp_number:'',address:'',timings:'',shop_type:'restaurant',plan:'trial',status:'trial',template:'restaurant'};
+const seedBiz = {business_name:'Your AI Automation Business',owner:'Ramesh',city:'Hyderabad',whatsapp_number:'9963886097',upi_id:'',phonepe_number:'9963886097',gpay_number:'9963886097',paytm_number:'',account_holder:'Ramesh',qr_image:''};
+const tabs = ['Pitch & Demo','Dashboard','Clients','Catalog/Menu','Orders','Customers','Reports','Client Reports','Pricing','Settings'];
+const emptyForm = {shop_name:'',owner_name:'',whatsapp_number:'',address:'',timings:'',shop_type:'restaurant',plan:'trial',status:'trial',template:'restaurant',trial_start:todayStr(),trial_end:addDays(todayStr(),6),setup_fee:4999,monthly_fee:2999,amount_due:7998,due_date:addDays(todayStr(),7),grace_days:3};
 const emptyItem = {name:'',price:'',category:'',description:'',image:'',available:true};
 
 const TEMPLATES = {
@@ -118,10 +122,13 @@ function parseCSV(text){
 
 export default function App(){
  const [tab,setTab]=useState('Pitch & Demo');
- const [clients,setClients]=useState(()=>load('clients',seedClients));
+ const [clients,setClients]=useState(()=>load('clients',seedClients).map(migrateClient));
+ const [payments,setPayments]=useState(()=>load('payments',[]));
+ const [payForm,setPayForm]=useState({amount:'',date:todayStr(),method:'UPI',note:''});
+ const [billClientId,setBillClientId]=useState(null);
  const [menu,setMenu]=useState(()=>migrateMenu(load('menu',seedMenu)));
  const [orders,setOrders]=useState(()=>load('orders',[]));
- const [biz,setBiz]=useState(()=>load('settings',seedBiz));
+ const [biz,setBiz]=useState(()=>({...seedBiz,...load('settings',{})}));
  const [selectedClientId,setSelectedClientId]=useState(()=>load('clients',seedClients)[0]?.id);
  const [demoCategory,setDemoCategory]=useState('All');
  const [chat,setChat]=useState([{from:'ai',text:'Namaste! Menu chudandi, item tap cheste order avuthundi.'}]);
@@ -139,6 +146,7 @@ export default function App(){
  const [storageWarn,setStorageWarn]=useState('');
 
  useEffect(()=>{save('clients',clients)},[clients]);
+ useEffect(()=>{save('payments',payments)},[payments]);
  useEffect(()=>{save('menu',menu)},[menu]);
  useEffect(()=>{save('orders',orders)},[orders]);
  useEffect(()=>{save('settings',biz)},[biz]);
@@ -169,7 +177,44 @@ export default function App(){
    return Object.values(map);
  },[orders]);
 
- function demoOrder(item){
+ const paidFor=id=>payments.filter(p=>p.client_id===id).reduce((s,p)=>s+(Number(p.amount)||0),0);
+ const pendingFor=c=>Math.max((Number(c.amount_due)||0)-paidFor(c.id),0);
+ const autoStopDate=c=>c.due_date?addDays(c.due_date,(Number(c.grace_days)||0)+1):'';
+ const isAutoStopped=c=>!c.auto_stop_override && pendingFor(c)>0 && !!c.due_date && todayStr()>addDays(c.due_date,Number(c.grace_days)||0);
+ const isStopped=c=>!!c.service_stopped||isAutoStopped(c);
+ const paymentDetailsText=c=>{const pend=pendingFor(c);const lines=[`Payment details (₹${pend} pending):`];
+   if(biz.upi_id)lines.push(`UPI ID: ${biz.upi_id}`);
+   if(biz.phonepe_number)lines.push(`PhonePe: ${biz.phonepe_number}`);
+   if(biz.gpay_number)lines.push(`Google Pay: ${biz.gpay_number}`);
+   if(biz.paytm_number)lines.push(`Paytm: ${biz.paytm_number}`);
+   if(biz.account_holder)lines.push(`Account holder: ${biz.account_holder}`);
+   return lines.join('\n');};
+ const upiPayLink=c=>{if(!biz.upi_id)return '';const pend=pendingFor(c);
+   return `upi://pay?pa=${encodeURIComponent(biz.upi_id)}&pn=${encodeURIComponent(biz.account_holder||biz.owner||'Ramesh')}&am=${pend}&cu=INR&tn=${encodeURIComponent(c.shop_name+' WhatsApp AI Assistant payment')}`;};
+ function copyText(t,label){if(!t)return; if(navigator.clipboard)navigator.clipboard.writeText(t); alert((label||'Copied')+': '+t);}
+ function payStatus(c){ if(isStopped(c)) return isAutoStopped(c)&&!c.service_stopped?'service stopped (auto)':'service stopped'; const pend=pendingFor(c);
+   if(pend<=0) return 'paid';
+   if(c.plan==='trial' && todayStr()<=c.trial_end) return 'trial';
+   if(c.due_date && todayStr()>addDays(c.due_date,Number(c.grace_days)||0)) return 'overdue';
+   return 'pending'; }
+ const billClient=clients.find(c=>c.id===billClientId)||clients[0];
+ const mrr=clients.filter(c=>!isStopped(c)&&c.plan!=='trial').reduce((s,c)=>s+(Number(c.monthly_fee)||PLAN_FEES[c.plan]||0),0);
+ function updateClientField(c,field,value){ setClients(x=>x.map(y=>y.id===c.id?{...y,[field]:value}:y)); }
+ function recordPayment(e){ e.preventDefault(); if(!billClient||!(Number(payForm.amount)>0))return;
+   const amt=Number(payForm.amount); const cleared=amt>=pendingFor(billClient);
+   setPayments(p=>[{id:Date.now(),client_id:billClient.id,amount:amt,date:payForm.date,method:payForm.method,note:payForm.note},...p]);
+   if(cleared) setClients(x=>x.map(y=>y.id===billClient.id?{...y,service_stopped:false,auto_stop_override:false,status:y.plan==='trial'?'active':y.status}:y));
+   setPayForm({amount:'',date:todayStr(),method:'UPI',note:''}); alert(cleared?'Payment record ayyindi ✅ Service auto REACTIVATE ayyindi ▶':'Payment record ayyindi ✅'); }
+ function reminderLink(c){ const pend=pendingFor(c);
+   const msg=`Namaste ${c.owner_name||''} anna, ${c.shop_name} WhatsApp AI Assistant payment reminder. Plan: ${c.plan}, pending amount: ₹${pend}, due date: ${c.due_date}. Trial: ${c.trial_start} to ${c.trial_end}. Dayachesi payment cheyandi, lekapothe ${autoStopDate(c)} nundi service AUTO STOP avuthundi.\n${paymentDetailsText(c)}\n- ${biz.owner||'Ramesh'}`;
+   const num=String(c.whatsapp_number||'').replace(/\D/g,''); const full=num.length===10?'91'+num:num;
+   return `https://wa.me/${full}?text=${encodeURIComponent(msg)}`; }
+ function sendReminder(c){ setClients(x=>x.map(y=>y.id===c.id?{...y,reminder_count:(y.reminder_count||0)+1,last_reminder:todayStr()}:y)); }
+ function toggleService(c){ const stop=!isStopped(c);
+   if(!window.confirm(stop?c.shop_name+' service STOP cheyana? Customer demo/catalog lo service stopped kanipisthundi.':c.shop_name+' service malli START (reactivate) cheyana? Payment pending unna manual ga start avuthundi.'))return;
+   setClients(x=>x.map(y=>y.id===c.id?{...y,service_stopped:stop,auto_stop_override:!stop,status:stop?'paused':(y.plan==='trial'?'trial':'active')}:y)); }
+
+ function demoOrder(item){ if(isStopped(selectedClient||{})){alert('Service stopped — payment pending.');return;}
    setChat(c=>[...c,{from:'me',text:`1 ${item.name} kavali`},
      {from:'ai',text:`Ok! 1 x ${item.name} = ₹${item.price}. Mee peru, phone, address cheppandi. Order confirm chestha.`}]);
    setOrders(o=>[{id:Date.now(),client_id:item.client_id,customer_name:'Demo Customer',customer_phone:'',
@@ -182,19 +227,20 @@ export default function App(){
  }
 
  function saveClient(e){ e.preventDefault();
-   if(editingId){ setClients(x=>x.map(c=>c.id===editingId?{...c,...form}:c)); alert('Client updated: '+form.shop_name); }
-   else { const c={id:Date.now(),...form}; setClients(x=>[...x,c]); setSelectedClientId(c.id); alert('Client added: '+form.shop_name); }
+   const clean={...form,setup_fee:Number(form.setup_fee)||0,monthly_fee:Number(form.monthly_fee)||0,amount_due:Number(form.amount_due)||0,grace_days:Number(form.grace_days)||0};
+   if(editingId){ setClients(x=>x.map(c=>c.id===editingId?{...c,...clean}:c)); alert('Client updated: '+form.shop_name); }
+   else { const c=migrateClient({id:Date.now(),...clean,service_stopped:false,reminder_count:0,last_reminder:''}); setClients(x=>[...x,c]); setSelectedClientId(c.id); alert('Client added: '+form.shop_name); }
    setForm(emptyForm); setEditingId(null);
  }
  function editClient(c){ setEditingId(c.id);
    setForm({shop_name:c.shop_name||'',owner_name:c.owner_name||'',whatsapp_number:c.whatsapp_number||'',
      address:c.address||'',timings:c.timings||'',shop_type:c.shop_type||'restaurant',
-     plan:c.plan||'trial',status:c.status||'trial',template:c.template||'restaurant'});
+     plan:c.plan||'trial',status:c.status||'trial',template:c.template||'restaurant',trial_start:c.trial_start||todayStr(),trial_end:c.trial_end||'',setup_fee:c.setup_fee??4999,monthly_fee:c.monthly_fee??2999,amount_due:c.amount_due??7998,due_date:c.due_date||'',grace_days:c.grace_days??3});
    setTab('Clients'); setTimeout(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'}),50);
  }
  function deleteClient(c){
    if(!window.confirm('Delete client "'+c.shop_name+'"? Catalog kuda delete avuthundi.')) return;
-   setClients(x=>x.filter(y=>y.id!==c.id)); setMenu(x=>x.filter(m=>m.client_id!==c.id));
+   setClients(x=>x.filter(y=>y.id!==c.id)); setMenu(x=>x.filter(m=>m.client_id!==c.id)); setPayments(x=>x.filter(p=>p.client_id!==c.id));
    if(editingId===c.id){setEditingId(null);setForm(emptyForm);}
  }
 
@@ -274,11 +320,11 @@ export default function App(){
  }
  function restoreDemo(){
    if(!window.confirm('Demo data restore cheyana? Current clients/catalog replace avuthayi.')) return;
-   setClients(seedClients); setMenu(seedMenu); setOrders([]); setSelectedClientId(1);
+   setClients(seedClients.map(migrateClient)); setMenu(seedMenu); setOrders([]); setPayments([]); setSelectedClientId(1);
  }
  function clearAll(){
    if(!window.confirm('Anni data delete cheyana?')) return;
-   setClients([]); setMenu([]); setOrders([]);
+   setClients([]); setMenu([]); setOrders([]); setPayments([]);
  }
 
  const Thumb=({m,size=56})=> m.image
@@ -299,6 +345,7 @@ export default function App(){
      <select value={selectedClient?selectedClient.id:''} onChange={e=>pickClient(Number(e.target.value))}>
        {clients.map(c=><option key={c.id} value={c.id}>{c.shop_name} ({c.shop_type})</option>)}
      </select></div>
+     {isStopped(selectedClient||{}) && <div className="demo">⛔ SERVICE STOPPED — {selectedClient.shop_name} payment pending. Payment ayyaka reactivate chestham.</div>}
      <div className="chat">
        {chat.map((m,i)=><div key={i} className={'msg '+(m.from==='me'?'me':'')}>{m.text}</div>)}
        <p><b>Category:</b></p>
@@ -313,7 +360,7 @@ export default function App(){
          {m.image && <img src={m.image} alt={m.name} style={{width:'100%',height:120,objectFit:'cover',borderRadius:10}}/>}
          <b>{m.name}</b>{m.sample?' (sample)':''}<br/><small>{m.category} {m.description?'· '+m.description:''}</small>
          <div className="row"><b>₹{m.price}</b></div>
-         <button className="btn" onClick={()=>demoOrder(m)}>Order</button>
+         <button className="btn" disabled={!!isStopped(selectedClient||{})} onClick={()=>demoOrder(m)}>{isStopped(selectedClient||{})?'Service Stopped':'Order'}</button>
        </div>)}
        </div>
        {shownDemoItems.length===0 && <p>No items — Catalog/Menu tab lo add cheyandi.</p>}
@@ -340,7 +387,7 @@ export default function App(){
      {clients.length===0 && <div className="card">No clients yet. Kindha form lo add cheyandi.</div>}
      {clients.map(c=><div className="card" key={c.id}><b>{c.shop_name}</b> ({c.shop_type})<br/>
        Owner: {c.owner_name} · WhatsApp: {c.whatsapp_number}<br/>{c.address}<br/>
-       {c.timings} · Plan: {c.plan} · {c.status} · {menu.filter(m=>m.client_id===c.id).length} catalog items
+       {c.timings} · Plan: {c.plan} · {c.status} · {menu.filter(m=>m.client_id===c.id).length} catalog items<br/>💰 Payment: <b>{payStatus(c)}</b> · Pending ₹{pendingFor(c)} · Due {c.due_date} · Trial {c.trial_start} to {c.trial_end}
        <div style={{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}}>
          <button className="btn" style={{width:'auto',flex:1}} onClick={()=>editClient(c)}>✏️ Edit</button>
          <button className="btn" style={{width:'auto',flex:1,background:'#e7f6f0'}}
@@ -369,6 +416,13 @@ export default function App(){
          <option value="trial">Status: Trial</option><option value="active">Status: Active</option>
          <option value="paused">Status: Paused</option>
        </select>
+       <label><b>Trial start date</b></label><input type="date" value={form.trial_start} onChange={e=>setForm({...form,trial_start:e.target.value,trial_end:addDays(e.target.value,6),due_date:addDays(e.target.value,7)})}/>
+       <label><b>Trial end date (7 days)</b></label><input type="date" value={form.trial_end} onChange={e=>setForm({...form,trial_end:e.target.value})}/>
+       <input type="number" placeholder="Setup fee ₹ (first client ₹4,999)" value={form.setup_fee} onChange={e=>setForm({...form,setup_fee:e.target.value})}/>
+       <input type="number" placeholder="Monthly fee ₹" value={form.monthly_fee} onChange={e=>setForm({...form,monthly_fee:e.target.value})}/>
+       <input type="number" placeholder="Amount due ₹ (setup + monthly)" value={form.amount_due} onChange={e=>setForm({...form,amount_due:e.target.value})}/>
+       <label><b>Payment due date</b></label><input type="date" value={form.due_date} onChange={e=>setForm({...form,due_date:e.target.value})}/>
+       <input type="number" placeholder="Grace period days" value={form.grace_days} onChange={e=>setForm({...form,grace_days:e.target.value})}/>
        <button className="btn">{editingId?'Save changes':'Add business (7-day trial)'}</button>
        {editingId && <button type="button" className="ghost" onClick={()=>{setEditingId(null);setForm(emptyForm);}}>Cancel edit</button>}
      </form>
@@ -384,6 +438,7 @@ export default function App(){
      </div>
 
      {catalogClient && <>
+     {isStopped(catalogClient) && <div className="demo">⛔ SERVICE STOPPED — payment pending, catalog customer ki pani cheyadu.</div>}
      <div className="card"><h3>📋 Catalog template</h3>
        <p>Template select chesi apply chesthe SAMPLE categories/items vastayi. Tarvata edit/delete cheyachu, photo add cheyachu.</p>
        <select value={templateChoice} onChange={e=>setTemplateChoice(e.target.value)}>
@@ -515,6 +570,80 @@ export default function App(){
            <span>{co.length} orders · ₹{co.reduce((s,o)=>s+(Number(o.total)||0),0)}</span></div>;})}
      </div></div>}
 
+   {tab==='Client Reports' && <div>
+     <div className="grid">
+       <div className="card"><div className="big">{clients.length}</div>Total clients</div>
+       <div className="card"><div className="big">{clients.filter(c=>payStatus(c)==='trial').length}</div>Trial clients</div>
+       <div className="card"><div className="big">{clients.filter(c=>payStatus(c)==='paid').length}</div>Paid</div>
+       <div className="card"><div className="big">₹{clients.reduce((s,c)=>s+pendingFor(c),0)}</div>Pending amount</div>
+       <div className="card"><div className="big">{clients.filter(c=>payStatus(c)==='overdue').length}</div>Overdue</div>
+       <div className="card"><div className="big">{clients.filter(c=>isStopped(c)).length}</div>Service stopped</div>
+       <div className="card"><div className="big">₹{mrr}</div>Monthly recurring revenue (MRR)</div>
+       <div className="card"><div className="big">₹{payments.reduce((s,p)=>s+(Number(p.amount)||0),0)}</div>Total collected</div>
+     </div>
+     {clients.map(c=>{const st=payStatus(c);return <div className="card" key={c.id} style={isStopped(c)?{border:'2px solid #dc2626'}:{}}>
+       <div className="row"><b>{c.shop_name}</b><span style={{fontWeight:800,color:st==='paid'?'green':st==='trial'?'#128c7e':'#dc2626'}}>{st.toUpperCase()}</span></div>
+       Owner: {c.owner_name} · WhatsApp: {c.whatsapp_number}<br/>
+       Free trial: {c.trial_start} to {c.trial_end}<br/>
+       Plan: {c.plan} · Setup ₹{c.setup_fee} · Monthly ₹{c.monthly_fee}<br/>
+       Amount due: ₹{c.amount_due} · Paid: ₹{paidFor(c.id)} · <b>Pending: ₹{pendingFor(c)}</b><br/>
+       Due date: {c.due_date} · Grace: {c.grace_days} days<br/>
+       Reminders: {c.reminder_count||0}{c.last_reminder?' · Last: '+c.last_reminder:''}<br/>
+       ⛔ Auto-stop date: <b>{autoStopDate(c)||'-'}</b>{isAutoStopped(c)?' — AUTO STOPPED (payment pending, grace ayipoyindi)':pendingFor(c)>0?' — aa date ki payment rakpothe service automatic ga stop avuthundi':' — payment clear, auto-stop ledu'}
+       <div style={{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}}>
+         <button className="btn" style={{width:'auto',flex:1}} onClick={()=>setBillClientId(c.id)}>💰 Payment / Edit billing</button>
+         <a className="btn" style={{width:'auto',flex:1,textAlign:'center',textDecoration:'none',background:'#25d366'}} href={reminderLink(c)} target="_blank" rel="noreferrer" onClick={()=>sendReminder(c)}>📲 WhatsApp Reminder</a>
+         <button className={isStopped(c)?'btn':'danger'} style={{width:'auto',flex:1}} onClick={()=>toggleService(c)}>{isStopped(c)?'▶ Reactivate Service':'⛔ Service Stop'}</button>
+       </div>
+       {pendingFor(c)>0 && <div style={{background:'#f0fdf4',border:'1px solid #25d366',borderRadius:12,padding:12,marginTop:10}}>
+         <b>💳 Pay Now — ₹{pendingFor(c)} pending</b><br/>
+         {biz.account_holder && <span>Account holder: {biz.account_holder}<br/></span>}
+         {biz.upi_id?<span>UPI ID: <b>{biz.upi_id}</b><br/></span>:<span>UPI ID inka add cheyaledu — Settings lo add cheyandi.<br/></span>}
+         {biz.phonepe_number && <span>PhonePe: <b>{biz.phonepe_number}</b><br/></span>}
+         {biz.gpay_number && <span>Google Pay: <b>{biz.gpay_number}</b><br/></span>}
+         {biz.paytm_number && <span>Paytm: <b>{biz.paytm_number}</b><br/></span>}
+         {biz.qr_image && <div style={{textAlign:'center',margin:'8px 0'}}><img src={biz.qr_image} alt="Payment QR code" style={{width:180,height:180,objectFit:'contain',borderRadius:12,background:'#fff'}}/><br/><small>QR scan chesi pay cheyandi</small></div>}
+         <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}}>
+           {biz.upi_id && <a className="btn" style={{width:'auto',flex:1,textAlign:'center',textDecoration:'none'}} href={upiPayLink(c)}>💳 UPI Pay ₹{pendingFor(c)}</a>}
+           {biz.upi_id && <button style={{flex:1}} onClick={()=>copyText(biz.upi_id,'UPI ID copy ayyindi')}>Copy UPI ID</button>}
+           {biz.phonepe_number && <button style={{flex:1}} onClick={()=>copyText(biz.phonepe_number,'PhonePe number copy ayyindi')}>Copy PhonePe</button>}
+           {biz.gpay_number && <button style={{flex:1}} onClick={()=>copyText(biz.gpay_number,'GPay number copy ayyindi')}>Copy GPay</button>}
+         </div>
+         <small>Payment ayyaka kindha Record Payment lo amount enter cheyandi — pending clear ayithe service auto reactivate avuthundi.</small>
+       </div>}
+       <details style={{marginTop:10}}><summary><b>Reminder message chudandi</b></summary>
+         <p style={{whiteSpace:'pre-wrap'}}>{decodeURIComponent(reminderLink(c).split('text=')[1]||'')}</p></details>
+     </div>;})}
+     {billClient && <div>
+       <form className="card" onSubmit={recordPayment}><h3>Record payment — {billClient.shop_name}</h3>
+         <label><b>Client select cheyandi:</b></label>
+         <select value={billClient.id} onChange={e=>setBillClientId(Number(e.target.value))}>{clients.map(c=><option key={c.id} value={c.id}>{c.shop_name} — pending ₹{pendingFor(c)}</option>)}</select>
+         <input required type="number" min="1" placeholder="Amount paid ₹" value={payForm.amount} onChange={e=>setPayForm({...payForm,amount:e.target.value})}/>
+         <input type="date" value={payForm.date} onChange={e=>setPayForm({...payForm,date:e.target.value})}/>
+         <select value={payForm.method} onChange={e=>setPayForm({...payForm,method:e.target.value})}><option>UPI</option><option>Cash</option><option>Bank Transfer</option></select>
+         <input placeholder="Note (optional)" value={payForm.note} onChange={e=>setPayForm({...payForm,note:e.target.value})}/>
+         <button className="btn">+ Record Payment</button>
+       </form>
+       <div className="card"><h3>Billing edit — {billClient.shop_name}</h3>
+         <label>Plan</label><select value={billClient.plan} onChange={e=>{updateClientField(billClient,'plan',e.target.value);updateClientField(billClient,'monthly_fee',PLAN_FEES[e.target.value]||2999);}}>
+           <option value="trial">Free Trial</option><option value="starter">Starter ₹2,999</option><option value="growth">Growth ₹4,999</option><option value="pro">Pro ₹7,999</option></select>
+         <label>Trial start</label><input type="date" value={billClient.trial_start} onChange={e=>updateClientField(billClient,'trial_start',e.target.value)}/>
+         <label>Trial end</label><input type="date" value={billClient.trial_end} onChange={e=>updateClientField(billClient,'trial_end',e.target.value)}/>
+         <label>Setup fee ₹</label><input type="number" value={billClient.setup_fee} onChange={e=>updateClientField(billClient,'setup_fee',Number(e.target.value)||0)}/>
+         <label>Monthly fee ₹</label><input type="number" value={billClient.monthly_fee} onChange={e=>updateClientField(billClient,'monthly_fee',Number(e.target.value)||0)}/>
+         <label>Amount due ₹</label><input type="number" value={billClient.amount_due} onChange={e=>updateClientField(billClient,'amount_due',Number(e.target.value)||0)}/>
+         <label>Due date</label><input type="date" value={billClient.due_date} onChange={e=>updateClientField(billClient,'due_date',e.target.value)}/>
+         <label>Grace period days</label><input type="number" value={billClient.grace_days} onChange={e=>updateClientField(billClient,'grace_days',Number(e.target.value)||0)}/>
+         <p>Payment pending ayithe reminder pampandi. Due date + grace period ayipothe service <b>AUTO STOP</b> avuthundi ({autoStopDate(billClient)}). Payment record chesi pending clear chesthe auto reactivate avuthundi.</p>
+       </div>
+       <div className="card"><h3>Payment history — {billClient.shop_name}</h3>
+         {payments.filter(p=>p.client_id===billClient.id).map(p=><div className="row" key={p.id} style={{padding:'6px 0',borderBottom:'1px solid #eee'}}>
+           <span>{p.date} · {p.method}{p.note?' · '+p.note:''}</span><span><b>₹{p.amount}</b> <button className="danger" onClick={()=>{if(window.confirm('Delete payment?'))setPayments(x=>x.filter(y=>y.id!==p.id));}}>🗑</button></span></div>)}
+         {payments.filter(p=>p.client_id===billClient.id).length===0 && <p>Inka payment record ledu.</p>}
+       </div>
+     </div>}
+   </div>}
+
    {tab==='Pricing' && <div className="grid">
      <div className="card"><h3>Free Trial</h3><div className="big">₹0</div>7 days</div>
      <div className="card"><h3>Starter ⭐</h3><div className="big">₹2,999/mo</div>Setup ₹9,999 · first 3 clients ₹4,999</div>
@@ -527,6 +656,17 @@ export default function App(){
      <input value={biz.owner} onChange={e=>setBiz({...biz,owner:e.target.value})} placeholder="Your name"/>
      <input value={biz.city} onChange={e=>setBiz({...biz,city:e.target.value})} placeholder="City"/>
      <input value={biz.whatsapp_number} onChange={e=>setBiz({...biz,whatsapp_number:e.target.value})} placeholder="Your WhatsApp number"/>
+     <h3>💳 Payment methods (client payment kosam)</h3>
+     <p>Client Reports lo Pay Now + WhatsApp reminder lo ee details kanipistayi. UPI ID mee bank app lo chusi add cheyandi.</p>
+     <label><b>UPI ID</b></label><input value={biz.upi_id||''} onChange={e=>setBiz({...biz,upi_id:e.target.value})} placeholder="UPI ID (ex: name@okhdfcbank)"/>
+     <label><b>PhonePe number</b></label><input value={biz.phonepe_number||''} onChange={e=>setBiz({...biz,phonepe_number:e.target.value})} placeholder="PhonePe number"/>
+     <label><b>Google Pay number</b></label><input value={biz.gpay_number||''} onChange={e=>setBiz({...biz,gpay_number:e.target.value})} placeholder="Google Pay number"/>
+     <label><b>Paytm number (optional)</b></label><input value={biz.paytm_number||''} onChange={e=>setBiz({...biz,paytm_number:e.target.value})} placeholder="Paytm number"/>
+     <label><b>Account holder name</b></label><input value={biz.account_holder||''} onChange={e=>setBiz({...biz,account_holder:e.target.value})} placeholder="Account holder name"/>
+     <label><b>Payment QR code photo upload:</b></label>
+     <input type="file" accept="image/*" onChange={e=>onItemImage(e,url=>setBiz(b=>({...b,qr_image:url})))}/>
+     {biz.qr_image && <div style={{margin:'8px 0',textAlign:'center'}}><img src={biz.qr_image} alt="Payment QR" style={{width:180,height:180,objectFit:'contain',borderRadius:12,background:'#fff'}}/>
+       <button type="button" className="ghost" onClick={()=>setBiz({...biz,qr_image:''})}>Remove QR</button></div>}
      <p>Edits, photos ee phone/browser lone save avuthayi (localStorage). Refresh chesina untayi, vere device ki sync avvaledu inka.</p>
      <p className="demo">DEMO SIMULATION — real WhatsApp API not connected yet. First paying client tarvata API connect cheyali.</p>
      <button className="ghost" onClick={restoreDemo}>Restore RK Foods demo data</button>
