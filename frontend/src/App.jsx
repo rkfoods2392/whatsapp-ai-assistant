@@ -16,6 +16,8 @@ const pricingForType=t=>PRICING[TYPE_GROUP[t]||'A'];
 const tierFee=(t,tier)=>pricingForType(t).tiers[tier]||pricingForType(t).tiers.starter;
 const planTotalFor=(monthly,dur)=>(Number(monthly)||0)*(DURATIONS[dur]||DURATIONS.monthly).payMonths;
 const todayStr=()=>new Date().toISOString().slice(0,10);
+const
+ fmtDate=x=>x.toISOString().slice(0,10);
 const addDays=(d,n)=>{const x=new Date(d+'T00:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
 const addMonths=(d,n)=>{const [y,m,dd]=String(d).split('-').map(Number);return fmtDate(new Date(y,m-1+n,dd));};
 function migrateClient(c0){const c={...c0};const start=c.trial_start||todayStr();
