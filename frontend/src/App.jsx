@@ -1,5 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+
+// --- Supabase shared storage (optional) ---
+// Set VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY in Netlify to sync across phones.
+// Without them, app works exactly as before with localStorage only.
+const SB_URL=(import.meta.env.VITE_SUPABASE_URL||'').replace(/\/$/,'');
+const SB_KEY=import.meta.env.VITE_SUPABASE_ANON_KEY||'';
+const SB_ON=!!(SB_URL&&SB_KEY);
+const sbHeaders={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'};
+async function sbPull(){
+  const r=await fetch(`${SB_URL}/rest/v1/waa_state?select=key,data`,{headers:sbHeaders});
+  if(!r.ok) throw new Error('Supabase pull '+r.status);
+  const rows=await r.json(); const out={}; rows.forEach(x=>out[x.key]=x.data); return out;
+}
+async function sbPush(key,data){
+  const r=await fetch(`${SB_URL}/rest/v1/waa_state`,{method:'POST',
+    headers:{...sbHeaders,Prefer:'resolution=merge-duplicates'},
+    body:JSON.stringify({key,data,updated_at:new Date().toISOString()})});
+  if(!r.ok) throw new Error('Supabase push '+r.status);
+}
+
 const seedClients = [{id:1,shop_name:'RK Foods',shop_type:'restaurant',owner_name:'Rama Krishna',whatsapp_number:'9515543247',address:'Nandhi Nagar, Road No 14, Banjara Hills',timings:'Morning 7 AM to 12 PM',plan:'trial',plan_tier:'starter',plan_duration:'monthly',status:'trial',template:'restaurant',trial_start:'2026-12-20',trial_end:'2026-12-26',setup_fee:4000,monthly_fee:2500,plan_total:2500,amount_due:6500,due_date:'2026-12-27',renewal_date:'2027-01-27',grace_days:3,service_stopped:false,reminder_count:0,last_reminder:'',delivery_available:true,delivery_radius_km:3,delivery_charge:30,free_delivery_above:300,min_order:100,delivery_time_mins:30,pickup_available:true,latitude:17.415,longitude:78.434,maps_url:'',location_note:'Approximate Banjara Hills location — exact shop location confirm cheyandi',payment_mode:'both',client_upi_id:'',client_qr_image:'',client_account_holder:'RK Foods'}];
 // Pricing by business category
 const PRICING={
@@ -220,6 +240,8 @@ export default function App(){
  const [manualOrder,setManualOrder]=useState({customer_name:'',customer_phone:'',item_name:'',qty:1,total:''});
  const [storageWarn,setStorageWarn]=useState('');
  const [geoMsg,setGeoMsg]=useState('');
+ const [syncStatus,setSyncStatus]=useState(SB_ON?'☁️ Cloud sync connect avuthundi…':'📱 Local mode — ee phone lone save avuthundi (Supabase connect cheyaledu)');
+ const syncReady=useRef(false);
  const [demoLoc,setDemoLoc]=useState({address:'',landmark:'',latitude:'',longitude:'',msg:''});
 
  useEffect(()=>{save('clients',clients)},[clients]);
@@ -227,6 +249,28 @@ export default function App(){
  useEffect(()=>{save('menu',menu)},[menu]);
  useEffect(()=>{save('orders',orders)},[orders]);
  useEffect(()=>{save('settings',biz)},[biz]);
+ // Cloud pull once on open: cloud data unte adi teeskuntundi, lekapothe ee phone data upload chestundi.
+ // IMPORTANT: Sri Surya catalog unna Ramesh phone tho FIRST open cheyali.
+ useEffect(()=>{ if(!SB_ON) return; let live=true;
+   sbPull().then(async cloud=>{
+     if(!live) return;
+     if(cloud.clients){ setClients(cloud.clients.map(migrateClient)); if(cloud.menu)setMenu(migrateMenu(cloud.menu));
+       if(cloud.orders)setOrders(cloud.orders); if(cloud.payments)setPayments(cloud.payments);
+       if(cloud.settings)setBiz(b=>({...seedBiz,...cloud.settings}));
+       setSyncStatus('☁️ Cloud sync ON — anni phones lo same data kanipistundi'); }
+     else { await Promise.all([sbPush('clients',clients),sbPush('menu',menu),sbPush('orders',orders),sbPush('payments',payments),sbPush('settings',biz)]);
+       setSyncStatus('☁️ Cloud sync ON — ee phone data cloud ki upload ayyindi'); }
+     syncReady.current=true;
+   }).catch(()=>{ if(live) setSyncStatus('⚠️ Cloud sync fail — local ga save avuthundi, Supabase keys/SQL check cheyandi'); });
+   return ()=>{live=false};
+ },[]);
+ // Cloud push (debounced) after initial pull
+ useEffect(()=>{ if(!SB_ON||!syncReady.current) return;
+   const t=setTimeout(()=>{ Promise.all([sbPush('clients',clients),sbPush('menu',menu),sbPush('orders',orders),sbPush('payments',payments),sbPush('settings',biz)])
+     .then(()=>setSyncStatus('☁️ Cloud sync ON — save ayyindi '+new Date().toLocaleTimeString()))
+     .catch(()=>setSyncStatus('⚠️ Cloud save fail — local ga undi, internet/keys check cheyandi')); },1200);
+   return ()=>clearTimeout(t);
+ },[clients,menu,orders,payments,biz]);
  function save(key,val){
    try{ localStorage.setItem('waa_'+key,JSON.stringify(val)); setStorageWarn(''); }
    catch{ setStorageWarn('⚠️ Storage full — pedda photos delete cheyandi / chinna photo use cheyandi.'); }
@@ -906,7 +950,7 @@ export default function App(){
      <input type="file" accept="image/*" onChange={e=>onItemImage(e,url=>setBiz(b=>({...b,qr_image:url})))}/>
      {biz.qr_image && <div style={{margin:'8px 0',textAlign:'center'}}><img src={biz.qr_image} alt="Payment QR" style={{width:180,height:180,objectFit:'contain',borderRadius:12,background:'#fff'}}/>
        <button type="button" className="ghost" onClick={()=>setBiz({...biz,qr_image:''})}>Remove QR</button></div>}
-     <p>Edits, photos ee phone/browser lone save avuthayi (localStorage). Refresh chesina untayi, vere device ki sync avvaledu inka.</p>
+     <p>{syncStatus}</p><p>Supabase connect cheste clients/catalog/orders anni phones lo same ga kanipistayi. Connect cheyakapothe ee phone lone save avuthayi.</p>
      <p className="demo">DEMO SIMULATION — real WhatsApp API not connected yet. First paying client tarvata API connect cheyali.</p>
      <button className="ghost" onClick={restoreDemo}>Restore RK Foods demo data</button>
      <button className="danger" style={{width:'100%',marginTop:8}} onClick={clearAll}>Delete all data</button>
