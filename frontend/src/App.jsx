@@ -1,25 +1,40 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-const seedClients = [{id:1,shop_name:'RK Foods',shop_type:'restaurant',owner_name:'Rama Krishna',whatsapp_number:'9515543247',address:'Nandhi Nagar, Road No 14, Banjara Hills',timings:'Morning 7 AM to 12 PM',plan:'trial',plan_tier:'starter',plan_duration:'monthly',status:'trial',template:'restaurant',trial_start:'2026-12-20',trial_end:'2026-12-26',setup_fee:4000,monthly_fee:2500,plan_total:2500,amount_due:6500,due_date:'2026-12-27',renewal_date:'2027-01-27',grace_days:3,service_stopped:false,reminder_count:0,last_reminder:''}];
+const seedClients = [{id:1,shop_name:'RK Foods',shop_type:'restaurant',owner_name:'Rama Krishna',whatsapp_number:'9515543247',address:'Nandhi Nagar, Road No 14, Banjara Hills',timings:'Morning 7 AM to 12 PM',plan:'trial',plan_tier:'starter',plan_duration:'monthly',status:'trial',template:'restaurant',trial_start:'2026-12-20',trial_end:'2026-12-26',setup_fee:4000,monthly_fee:2500,plan_total:2500,amount_due:6500,due_date:'2026-12-27',renewal_date:'2027-01-27',grace_days:3,service_stopped:false,reminder_count:0,last_reminder:'',delivery_available:true,delivery_radius_km:3,delivery_charge:30,free_delivery_above:300,min_order:100,delivery_time_mins:30,pickup_available:true,latitude:17.415,longitude:78.434,maps_url:'',location_note:'Approximate Banjara Hills location — exact shop location confirm cheyandi'}];
 // Pricing by business category
 const PRICING={
  A:{label:'Group A — Food/Restaurant, Salon, Bike Service, Flower Bouquet, Clinic',setup:4000,monthly:2500,tiers:{starter:2500,growth:4000,pro:6000}},
  B:{label:'Group B — Jewellery, Fashion, Footwear',setup:5000,monthly:3500,tiers:{starter:3500,growth:5500,pro:8000}}};
 const TIER_LABEL={starter:'Starter',growth:'Growth',pro:'Pro'};
+const TRIAL_FEATURES=['7 days FREE trial','Catalog setup demo','Menu / products with photos','WhatsApp order demo','1 business','Trial time lo setup fee ledu'];
 const TIER_FEATURES={
- starter:'Catalog/menu with photos, WhatsApp order demo, order list, payment reminders, 7-day free trial',
- growth:'Starter anni + customer list, client reports, CSV master data import, billing + auto service stop',
- pro:'Growth anni + advanced reports, custom catalog templates, priority support, ekkuva categories/products'};
+ starter:['WhatsApp catalog','Product photos + categories','Order / booking list','Customer list','Payment reminders','Basic reports','1 shop','WhatsApp support'],
+ growth:['Starter lo anni','Multiple categories / templates','CSV master data import','Customer reports','Billing / payment tracking','Delivery settings (radius, charge, free delivery)','Offers / broadcast message templates (manual send)','Priority support'],
+ pro:['Growth lo anni','Multiple shops / branches','Advanced reports','Custom catalog template','Staff access (backend ready ayyaka — coming soon)','Dedicated support','Monthly growth review']};
 const TYPE_GROUP={restaurant:'A',salon:'A',bikeservice:'A',flowerbouquet:'A',clinic:'A',kirana:'A',panshop:'A',coaching:'A',other:'A',jewellery:'B',fashion:'B',footwear:'B'};
 const DURATIONS={monthly:{label:'Monthly',months:1,payMonths:1,free:0},'6months':{label:'6 Months (5 months pay, 1 month FREE)',months:6,payMonths:5,free:1},'1year':{label:'1 Year (10 months pay, 2 months FREE)',months:12,payMonths:10,free:2}};
+const DELIVERY_DEFAULTS={delivery_available:true,delivery_radius_km:3,delivery_charge:30,free_delivery_above:300,min_order:100,delivery_time_mins:30,pickup_available:true};
+const deliveryOf=c=>({...DELIVERY_DEFAULTS,...(c||{})});
+const deliveryText=c=>{const d=deliveryOf(c);const parts=[];
+ if(d.delivery_available!==false){parts.push(`🛵 Delivery ${d.delivery_radius_km} km radius lo`);
+  parts.push(Number(d.delivery_charge)>0?`Delivery charge ₹${d.delivery_charge}`:'Delivery FREE');
+  if(Number(d.free_delivery_above)>0)parts.push(`₹${d.free_delivery_above} paina order ki FREE delivery`);
+  if(Number(d.min_order)>0)parts.push(`Minimum order ₹${d.min_order}`);
+  if(Number(d.delivery_time_mins)>0)parts.push(`Time ~${d.delivery_time_mins} mins`);}
+ else parts.push('🛵 Delivery ledu');
+ if(d.pickup_available!==false)parts.push('🏪 Pickup available');
+ return parts.join(' · ');};
+const validGeo=(lat,lng)=>lat!==''&&lng!==''&&lat!=null&&lng!=null&&isFinite(Number(lat))&&isFinite(Number(lng))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lng))<=180;
+const mapsLinkFor=c=>{if(!c)return '';if(c.maps_url)return c.maps_url;return validGeo(c.latitude,c.longitude)?`https://www.google.com/maps?q=${Number(c.latitude)},${Number(c.longitude)}`:'';};
+const parseMapsLink=url=>{const t=String(url||'');const m=t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||t.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/)||t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);return m?{latitude:Number(m[1]),longitude:Number(m[2])}:null;};
+const haversineKm=(lat1,lng1,lat2,lng2)=>{if(!validGeo(lat1,lng1)||!validGeo(lat2,lng2))return null;const R=6371,rad=x=>Number(x)*Math.PI/180;const dLat=rad(lat2)-rad(lat1),dLng=rad(lng2)-rad(lng1);const a=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLng/2)**2;return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));};
+const locationText=c=>validGeo(c?.latitude,c?.longitude)?`📍 Location: ${Number(c.latitude).toFixed(5)}, ${Number(c.longitude).toFixed(5)}${c.location_note?' · '+c.location_note:''}`:'📍 Location set cheyaledu — Clients Edit lo geo location update cheyandi';
 const pricingForType=t=>PRICING[TYPE_GROUP[t]||'A'];
 const tierFee=(t,tier)=>pricingForType(t).tiers[tier]||pricingForType(t).tiers.starter;
 const planTotalFor=(monthly,dur)=>(Number(monthly)||0)*(DURATIONS[dur]||DURATIONS.monthly).payMonths;
 const todayStr=()=>new Date().toISOString().slice(0,10);
-const
- fmtDate=x=>x.toISOString().slice(0,10);
 const addDays=(d,n)=>{const x=new Date(d+'T00:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
-const addMonths=(d,n)=>{const [y,m,dd]=String(d).split('-').map(Number);return fmtDate(new Date(y,m-1+n,dd));};
+const addMonths=(d,n)=>{const [y,m,dd]=String(d).split('-').map(Number);const x=new Date(y,m-1+n,dd);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
 function migrateClient(c0){const c={...c0};const start=c.trial_start||todayStr();
  if(c.shop_name==='RK Foods'&&c.whatsapp_number==='9515543247'&&start==='2026-12-20'&&c.trial_end==='2026-12-25'){c.trial_end='2026-12-26';if(c.due_date==='2026-12-25')c.due_date='2026-12-27';}
  const trialEnd=c.trial_end||addDays(start,6);const due=c.due_date||addDays(trialEnd,1);
@@ -31,7 +46,7 @@ function migrateClient(c0){const c={...c0};const start=c.trial_start||todayStr()
  const monthly=oldDefault||c.monthly_fee==null?pr.tiers[tier]:Number(c.monthly_fee);
  const planTotal=planTotalFor(monthly,dur);
  const amountDue=oldDefault||c.amount_due==null?setup+planTotal:Number(c.amount_due);
- return {...c,trial_start:start,trial_end:trialEnd,plan_tier:tier,plan_duration:dur,setup_fee:setup,monthly_fee:monthly,plan_total:planTotal,amount_due:amountDue,due_date:due,renewal_date:c.renewal_date&&!oldDefault?c.renewal_date:addMonths(due,DURATIONS[dur].months),grace_days:c.grace_days??3,service_stopped:!!c.service_stopped,reminder_count:c.reminder_count||0,last_reminder:c.last_reminder||''};}
+ return {...c,trial_start:start,trial_end:trialEnd,plan_tier:tier,plan_duration:dur,setup_fee:setup,monthly_fee:monthly,plan_total:planTotal,amount_due:amountDue,due_date:due,renewal_date:c.renewal_date&&!oldDefault?c.renewal_date:addMonths(due,DURATIONS[dur].months),grace_days:c.grace_days??3,service_stopped:!!c.service_stopped,reminder_count:c.reminder_count||0,last_reminder:c.last_reminder||'',delivery_available:c.delivery_available!==false,delivery_radius_km:Number(c.delivery_radius_km??3),delivery_charge:Number(c.delivery_charge??30),free_delivery_above:Number(c.free_delivery_above??300),min_order:Number(c.min_order??100),delivery_time_mins:Number(c.delivery_time_mins??30),pickup_available:c.pickup_available!==false,latitude:c.latitude??((c.shop_name==='RK Foods'&&c.whatsapp_number==='9515543247')?17.415:''),longitude:c.longitude??((c.shop_name==='RK Foods'&&c.whatsapp_number==='9515543247')?78.434:''),maps_url:c.maps_url||'',location_note:c.location_note||((c.shop_name==='RK Foods'&&c.whatsapp_number==='9515543247')?'Approximate Banjara Hills location — exact shop location confirm cheyandi':'')};}
 const seedMenu = [
  {id:1,client_id:1,name:'Idly',price:30,category:'Breakfast',description:'Soft idly with chutney & sambar',image:'',available:true},
  {id:2,client_id:1,name:'Poori',price:40,category:'Breakfast',description:'Poori with curry',image:'',available:true},
@@ -39,7 +54,7 @@ const seedMenu = [
  {id:4,client_id:1,name:'Wada',price:40,category:'Breakfast',description:'Crispy wada',image:'',available:true}];
 const seedBiz = {business_name:'Your AI Automation Business',owner:'Ramesh',city:'Hyderabad',whatsapp_number:'9963886097',upi_id:'',phonepe_number:'9963886097',gpay_number:'9963886097',paytm_number:'',account_holder:'Ramesh',qr_image:''};
 const tabs = ['Pitch & Demo','Dashboard','Clients','Catalog/Menu','Orders','Customers','Reports','Client Reports','Pricing','Settings'];
-const emptyForm = {shop_name:'',owner_name:'',whatsapp_number:'',address:'',timings:'',shop_type:'restaurant',plan:'trial',plan_tier:'starter',plan_duration:'monthly',status:'trial',template:'restaurant',trial_start:todayStr(),trial_end:addDays(todayStr(),6),setup_fee:4000,monthly_fee:2500,plan_total:2500,amount_due:6500,due_date:addDays(todayStr(),7),renewal_date:addMonths(addDays(todayStr(),7),1),grace_days:3};
+const emptyForm = {shop_name:'',owner_name:'',whatsapp_number:'',address:'',timings:'',shop_type:'restaurant',plan:'trial',plan_tier:'starter',plan_duration:'monthly',status:'trial',template:'restaurant',trial_start:todayStr(),trial_end:addDays(todayStr(),6),setup_fee:4000,monthly_fee:2500,plan_total:2500,amount_due:6500,due_date:addDays(todayStr(),7),renewal_date:addMonths(addDays(todayStr(),7),1),grace_days:3,delivery_available:true,delivery_radius_km:3,delivery_charge:30,free_delivery_above:300,min_order:100,delivery_time_mins:30,pickup_available:true,latitude:'',longitude:'',maps_url:'',location_note:''};
 const emptyItem = {name:'',price:'',category:'',description:'',image:'',available:true};
 
 const TEMPLATES = {
@@ -184,6 +199,7 @@ export default function App(){
  const [biz,setBiz]=useState(()=>({...seedBiz,...load('settings',{})}));
  const [selectedClientId,setSelectedClientId]=useState(()=>load('clients',seedClients)[0]?.id);
  const [demoCategory,setDemoCategory]=useState('All');
+ const [demoFulfillment,setDemoFulfillment]=useState('delivery');
  const [chat,setChat]=useState([{from:'ai',text:'Namaste! Menu chudandi, item tap cheste order avuthundi.'}]);
  const [form,setForm]=useState(emptyForm);
  const [editingId,setEditingId]=useState(null);
@@ -197,6 +213,8 @@ export default function App(){
  const [importMsg,setImportMsg]=useState('');
  const [manualOrder,setManualOrder]=useState({customer_name:'',customer_phone:'',item_name:'',qty:1,total:''});
  const [storageWarn,setStorageWarn]=useState('');
+ const [geoMsg,setGeoMsg]=useState('');
+ const [demoLoc,setDemoLoc]=useState({address:'',landmark:'',latitude:'',longitude:'',msg:''});
 
  useEffect(()=>{save('clients',clients)},[clients]);
  useEffect(()=>{save('payments',payments)},[payments]);
@@ -274,20 +292,45 @@ export default function App(){
    if(!window.confirm(stop?c.shop_name+' service STOP cheyana? Customer demo/catalog lo service stopped kanipisthundi.':c.shop_name+' service malli START (reactivate) cheyana? Payment pending unna manual ga start avuthundi.'))return;
    setClients(x=>x.map(y=>y.id===c.id?{...y,service_stopped:stop,auto_stop_override:!stop,status:stop?'paused':(y.plan==='trial'?'trial':'active')}:y)); }
 
+ function getCurrentGeo(onOk,onErr){ if(!navigator.geolocation){onErr('Ee browser lo location support ledu. Latitude/longitude manual ga enter cheyandi.');return;}
+   navigator.geolocation.getCurrentPosition(pos=>onOk({latitude:+pos.coords.latitude.toFixed(6),longitude:+pos.coords.longitude.toFixed(6)}),
+     ()=>onErr('Location permission ivvaledu / location dorakaledu. Phone location ON chesi permission ivvandi, leka manual ga enter cheyandi.'),
+     {enableHighAccuracy:true,timeout:10000,maximumAge:60000}); }
+ function useFormLocation(){ setGeoMsg('📍 Location teesukuntunnam... shop daggara undi button tap cheyandi.');
+   getCurrentGeo(g=>{setForm(f=>({...f,...g,maps_url:''}));setGeoMsg('✅ Location set ayyindi: '+g.latitude+', '+g.longitude);},setGeoMsg); }
+ function shareCustomerLocation(){ setDemoLoc(d=>({...d,msg:'📍 Mee location teesukuntunnam... permission ivvandi.'}));
+   getCurrentGeo(g=>setDemoLoc(d=>({...d,...g,msg:'✅ Location share ayyindi: '+g.latitude+', '+g.longitude})),
+     e=>setDemoLoc(d=>({...d,msg:'⚠️ '+e}))); }
+ const demoDistanceKm=selectedClient?haversineKm(selectedClient.latitude,selectedClient.longitude,demoLoc.latitude,demoLoc.longitude):null;
+ const demoWithinRadius=demoDistanceKm!=null&&selectedClient?demoDistanceKm<=Number(deliveryOf(selectedClient).delivery_radius_km||0):null;
  function demoOrder(item){ if(isStopped(selectedClient||{})){alert('Service stopped — payment pending.');return;}
-   setChat(c=>[...c,{from:'me',text:`1 ${item.name} kavali`},
-     {from:'ai',text:`Ok! 1 x ${item.name} = ₹${item.price}. Mee peru, phone, address cheppandi. Order confirm chestha.`}]);
+   const d=deliveryOf(selectedClient); const subtotal=Number(item.price)||0;
+   const wantDelivery=demoFulfillment==='delivery'&&d.delivery_available!==false;
+   const charge=wantDelivery?((Number(d.free_delivery_above)>0&&subtotal>=Number(d.free_delivery_above))?0:(Number(d.delivery_charge)||0)):0;
+   const total=subtotal+charge;
+   const minNote=(Number(d.min_order)>0&&subtotal<Number(d.min_order))?` Note: minimum order ₹${d.min_order}, inka ₹${Number(d.min_order)-subtotal} items add chesthe better.`:'';
+   const dist=haversineKm(selectedClient?.latitude,selectedClient?.longitude,demoLoc.latitude,demoLoc.longitude);
+   if(wantDelivery&&dist!=null&&dist>Number(d.delivery_radius_km||0)){
+     setChat(c=>[...c,{from:'me',text:`1 ${item.name} kavali (Delivery)`},
+       {from:'ai',text:`Sorry andi, mee location shop nundi ${dist.toFixed(1)} km dooram undi. Maa delivery radius ${d.delivery_radius_km} km matrame, anduke delivery cheyalemu. 🏪 Pickup ayithe order confirm chestham, leka radius lopala address ivvandi.`}]);
+     alert(`⚠️ Delivery radius bayata: ${dist.toFixed(1)} km (radius ${d.delivery_radius_km} km). Pickup select cheyandi.`); return; }
+   const distNote=dist!=null?` Mee location shop nundi ${dist.toFixed(1)} km — delivery radius (${d.delivery_radius_km} km) lopale undi ✅.`:'';
+   const addrNote=demoLoc.address?` Address: ${demoLoc.address}${demoLoc.landmark?', Landmark: '+demoLoc.landmark:''}.`:'';
+   const how=wantDelivery?`Delivery (${d.delivery_radius_km} km radius, ~${d.delivery_time_mins} mins)`:'Pickup (shop ki vachi teesukondi)';
+   setChat(c=>[...c,{from:'me',text:`1 ${item.name} kavali (${wantDelivery?'Delivery':'Pickup'})`},
+     {from:'ai',text:`Ok! 1 x ${item.name} = ₹${subtotal}${wantDelivery?(charge>0?` + delivery charge ₹${charge}`:' + FREE delivery'):''} = Total ₹${total}. ${how}.${minNote} Mee peru, phone, address cheppandi. Order confirm chestha.${distNote}${addrNote}`}]);
    setOrders(o=>[{id:Date.now(),client_id:item.client_id,customer_name:'Demo Customer',customer_phone:'',
-     items:[{name:item.name,qty:1,price:item.price}],total:item.price,status:'pending',source:'demo',
+     items:[{name:item.name,qty:1,price:item.price}],subtotal,delivery_charge:charge,fulfillment:wantDelivery?'delivery':'pickup',customer_address:demoLoc.address,customer_landmark:demoLoc.landmark,customer_latitude:demoLoc.latitude,customer_longitude:demoLoc.longitude,distance_km:dist!=null?+dist.toFixed(2):null,within_radius:dist!=null?dist<=Number(d.delivery_radius_km||0):null,total,status:'pending',source:'demo',
      created_at:new Date().toISOString()},...o]);
  }
  function pickClient(id){ setSelectedClientId(id); setDemoCategory('All');
    const c=clients.find(x=>x.id===id);
-   if(c) setChat([{from:'ai',text:`Namaste! ${c.shop_name} ki swagatam. ${c.timings||''} Menu chudandi.`}]);
+   if(c){setDemoFulfillment(deliveryOf(c).delivery_available!==false?'delivery':'pickup');setChat([{from:'ai',text:`Namaste! ${c.shop_name} ki swagatam. ${c.timings||''} ${deliveryText(c)}. Menu chudandi.`}]);}
  }
 
  function saveClient(e){ e.preventDefault();
-   const dur=DURATIONS[form.plan_duration]?form.plan_duration:'monthly'; const clean={...form,plan_tier:TIER_LABEL[form.plan_tier]?form.plan_tier:'starter',plan_duration:dur,setup_fee:Number(form.setup_fee)||0,monthly_fee:Number(form.monthly_fee)||0,plan_total:planTotalFor(form.monthly_fee,dur),amount_due:Number(form.amount_due)||0,renewal_date:addMonths(form.due_date||addDays(form.trial_end,1),DURATIONS[dur].months),grace_days:Number(form.grace_days)||0};
+   const dur=DURATIONS[form.plan_duration]?form.plan_duration:'monthly'; const clean={...form,plan_tier:TIER_LABEL[form.plan_tier]?form.plan_tier:'starter',plan_duration:dur,setup_fee:Number(form.setup_fee)||0,monthly_fee:Number(form.monthly_fee)||0,plan_total:planTotalFor(form.monthly_fee,dur),amount_due:Number(form.amount_due)||0,renewal_date:addMonths(form.due_date||addDays(form.trial_end,1),DURATIONS[dur].months),grace_days:Number(form.grace_days)||0,delivery_available:form.delivery_available!==false,delivery_radius_km:Number(form.delivery_radius_km)||0,delivery_charge:Number(form.delivery_charge)||0,free_delivery_above:Number(form.free_delivery_above)||0,min_order:Number(form.min_order)||0,delivery_time_mins:Number(form.delivery_time_mins)||0,pickup_available:form.pickup_available!==false,latitude:form.latitude===''?'':Number(form.latitude),longitude:form.longitude===''?'':Number(form.longitude),maps_url:(form.maps_url||'').trim(),location_note:form.location_note||''};
+   if(clean.maps_url&&!validGeo(clean.latitude,clean.longitude)){const g=parseMapsLink(clean.maps_url);if(g){clean.latitude=g.latitude;clean.longitude=g.longitude;}}
    if(editingId){ setClients(x=>x.map(c=>c.id===editingId?{...c,...clean}:c)); alert('Client updated: '+form.shop_name); }
    else { const c=migrateClient({id:Date.now(),...clean,service_stopped:false,reminder_count:0,last_reminder:''}); setClients(x=>[...x,c]); setSelectedClientId(c.id); alert('Client added: '+form.shop_name); }
    setForm(emptyForm); setEditingId(null);
@@ -295,7 +338,7 @@ export default function App(){
  function editClient(c){ setEditingId(c.id);
    setForm({shop_name:c.shop_name||'',owner_name:c.owner_name||'',whatsapp_number:c.whatsapp_number||'',
      address:c.address||'',timings:c.timings||'',shop_type:c.shop_type||'restaurant',
-     plan:c.plan||'trial',plan_tier:c.plan_tier||'starter',plan_duration:c.plan_duration||'monthly',status:c.status||'trial',template:c.template||'restaurant',trial_start:c.trial_start||todayStr(),trial_end:c.trial_end||'',setup_fee:c.setup_fee??pricingForType(c.shop_type).setup,monthly_fee:c.monthly_fee??pricingForType(c.shop_type).monthly,plan_total:c.plan_total??planTotalFor(c.monthly_fee,c.plan_duration),amount_due:c.amount_due??6500,due_date:c.due_date||'',renewal_date:c.renewal_date||'',grace_days:c.grace_days??3});
+     plan:c.plan||'trial',plan_tier:c.plan_tier||'starter',plan_duration:c.plan_duration||'monthly',status:c.status||'trial',template:c.template||'restaurant',trial_start:c.trial_start||todayStr(),trial_end:c.trial_end||'',setup_fee:c.setup_fee??pricingForType(c.shop_type).setup,monthly_fee:c.monthly_fee??pricingForType(c.shop_type).monthly,plan_total:c.plan_total??planTotalFor(c.monthly_fee,c.plan_duration),amount_due:c.amount_due??6500,due_date:c.due_date||'',renewal_date:c.renewal_date||'',grace_days:c.grace_days??3,delivery_available:c.delivery_available!==false,delivery_radius_km:c.delivery_radius_km??3,delivery_charge:c.delivery_charge??30,free_delivery_above:c.free_delivery_above??300,min_order:c.min_order??100,delivery_time_mins:c.delivery_time_mins??30,pickup_available:c.pickup_available!==false,latitude:c.latitude??'',longitude:c.longitude??'',maps_url:c.maps_url||'',location_note:c.location_note||''}); setGeoMsg('');
    setTab('Clients'); setTimeout(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'}),50);
  }
  function deleteClient(c){
@@ -401,10 +444,30 @@ export default function App(){
      <div className="demo">DEMO SIMULATION — real WhatsApp API not connected yet.</div>
      <div className="card"><h2>Customer orders on WhatsApp, AI replies instantly</h2>
      <p>No missed orders. Owner gets order list. 7-day FREE trial. Food/Salon/Bike Service/Flower Bouquet/Clinic: setup ₹4,000 + ₹2,500/month. Jewellery/Fashion/Footwear: setup ₹5,000 + ₹3,500/month. 6 months plan = 1 month FREE, 1 year plan = 2 months FREE.</p>
+     <p><b>Plans:</b> 🎁 Free Trial 7 days — catalog demo, photos, order demo, setup fee ledu. <b>Starter</b> — catalog, orders, customers, reminders, basic reports. <b>Growth</b> — Starter anni + CSV import, billing, delivery settings, offers templates. <b>Pro</b> — Growth anni + multiple shops, advanced reports, dedicated support. Full details Pricing tab lo.</p>
      <label><b>Business select cheyandi:</b></label>
      <select value={selectedClient?selectedClient.id:''} onChange={e=>pickClient(Number(e.target.value))}>
        {clients.map(c=><option key={c.id} value={c.id}>{c.shop_name} ({c.shop_type})</option>)}
-     </select></div>
+     </select>
+     {selectedClient && <div style={{background:'#f0fdf4',border:'1px solid #25d366',borderRadius:12,padding:12,marginTop:10}}>
+       <b>{deliveryText(selectedClient)}</b>
+       <div style={{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}}>
+         {deliveryOf(selectedClient).delivery_available!==false && <button onClick={()=>setDemoFulfillment('delivery')} style={{flex:1,padding:'10px',borderRadius:10,border:'1px solid #128c7e',fontWeight:800,background:demoFulfillment==='delivery'?'#128c7e':'#fff',color:demoFulfillment==='delivery'?'#fff':'#128c7e'}}>🛵 Delivery</button>}
+         {deliveryOf(selectedClient).pickup_available!==false && <button onClick={()=>setDemoFulfillment('pickup')} style={{flex:1,padding:'10px',borderRadius:10,border:'1px solid #128c7e',fontWeight:800,background:demoFulfillment==='pickup'?'#128c7e':'#fff',color:demoFulfillment==='pickup'?'#fff':'#128c7e'}}>🏪 Pickup</button>}
+       </div>
+       <small>Order tap chesthe delivery charge total lo add avuthundi (free delivery limit paina unte charge ledu).</small>
+       <div style={{marginTop:10}}><b>🏪 {selectedClient.shop_name}</b> · {selectedClient.address}<br/><small>{locationText(selectedClient)}</small>
+       {mapsLinkFor(selectedClient) && <div style={{marginTop:6}}><a href={mapsLinkFor(selectedClient)} target="_blank" rel="noreferrer"><button type="button">📍 Shop location — Google Maps lo chudandi</button></a></div>}
+       </div>
+       <h4 style={{margin:'14px 0 4px'}}>📍 Mee delivery address</h4>
+       <input placeholder="Mee address (house no, street, area)" value={demoLoc.address} onChange={e=>setDemoLoc({...demoLoc,address:e.target.value})}/>
+       <input placeholder="Landmark (ex: school daggara, temple opposite)" value={demoLoc.landmark} onChange={e=>setDemoLoc({...demoLoc,landmark:e.target.value})}/>
+       <button type="button" className="ghost" onClick={shareCustomerLocation}>📍 Share my location</button>
+       {demoLoc.msg && <p><small><b>{demoLoc.msg}</b></small></p>}
+       {demoDistanceKm!=null && <p style={{background:demoWithinRadius?'#dcfce7':'#fee2e2',borderRadius:10,padding:10}}><b>{demoWithinRadius?'✅ Delivery radius lopale unnaru':'❌ Delivery radius bayata unnaru'}</b> — shop nundi mee location <b>{demoDistanceKm.toFixed(1)} km</b>, delivery radius {deliveryOf(selectedClient).delivery_radius_km} km.{demoWithinRadius?' Order cheyachu.':' Delivery cheyalemu, 🏪 Pickup select cheyandi leka radius lopala address ivvandi.'}</p>}
+       {demoDistanceKm==null && <p><small>Location share chesthe shop nundi distance chupistham, delivery radius lopala unnara leda telusthundi. Shop final ga confirm chestharu.</small></p>}
+     </div>}
+     </div>
      {isStopped(selectedClient||{}) && <div className="demo">⛔ SERVICE STOPPED — {selectedClient.shop_name} payment pending. Payment ayyaka reactivate chestham.</div>}
      <div className="chat">
        {chat.map((m,i)=><div key={i} className={'msg '+(m.from==='me'?'me':'')}>{m.text}</div>)}
@@ -447,7 +510,7 @@ export default function App(){
      {clients.length===0 && <div className="card">No clients yet. Kindha form lo add cheyandi.</div>}
      {clients.map(c=><div className="card" key={c.id}><b>{c.shop_name}</b> ({c.shop_type})<br/>
        Owner: {c.owner_name} · WhatsApp: {c.whatsapp_number}<br/>{c.address}<br/>
-       {c.timings} · {TIER_LABEL[c.plan_tier]||'Starter'} · {(DURATIONS[c.plan_duration]||DURATIONS.monthly).label} · Setup ₹{c.setup_fee} + ₹{c.monthly_fee}/month · {c.status} · {menu.filter(m=>m.client_id===c.id).length} catalog items<br/>💰 Payment: <b>{payStatus(c)}</b> · Pending ₹{pendingFor(c)} · Due {c.due_date} · Renewal {c.renewal_date} · Trial {c.trial_start} to {c.trial_end}
+       {c.timings}<br/>{deliveryText(c)}<br/>{locationText(c)}{mapsLinkFor(c)?<> · <a href={mapsLinkFor(c)} target="_blank" rel="noreferrer">📍 Google Maps</a></>:''}<br/>{TIER_LABEL[c.plan_tier]||'Starter'} · {(DURATIONS[c.plan_duration]||DURATIONS.monthly).label} · Setup ₹{c.setup_fee} + ₹{c.monthly_fee}/month · {c.status} · {menu.filter(m=>m.client_id===c.id).length} catalog items<br/>💰 Payment: <b>{payStatus(c)}</b> · Pending ₹{pendingFor(c)} · Due {c.due_date} · Renewal {c.renewal_date} · Trial {c.trial_start} to {c.trial_end}
        <div style={{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}}>
          <button className="btn" style={{width:'auto',flex:1}} onClick={()=>editClient(c)}>✏️ Edit</button>
          <button className="btn" style={{width:'auto',flex:1,background:'#e7f6f0'}}
@@ -477,6 +540,16 @@ export default function App(){
        <input placeholder="WhatsApp number" value={form.whatsapp_number} onChange={e=>setForm({...form,whatsapp_number:e.target.value})}/>
        <input placeholder="Address / area" value={form.address} onChange={e=>setForm({...form,address:e.target.value})}/>
        <input placeholder="Timings (ex: Morning 7 AM to 12 PM)" value={form.timings} onChange={e=>setForm({...form,timings:e.target.value})}/>
+       <h4>📍 Shop geo location</h4>
+       <p><small>Shop daggara undi button tap chesthe exact location vastundi. Delivery radius check ki ee location use avuthundi.</small></p>
+       <button type="button" className="ghost" onClick={useFormLocation}>📍 Use my current location (shop location)</button>
+       {geoMsg && <p><small><b>{geoMsg}</b></small></p>}
+       <label><b>Latitude</b></label><input placeholder="Latitude (ex: 17.415000)" value={form.latitude} onChange={e=>setForm({...form,latitude:e.target.value})}/>
+       <label><b>Longitude</b></label><input placeholder="Longitude (ex: 78.434000)" value={form.longitude} onChange={e=>setForm({...form,longitude:e.target.value})}/>
+       <label><b>Google Maps link paste cheyandi (optional)</b></label>
+       <input placeholder="https://maps.app.goo.gl/... leka Google Maps link" value={form.maps_url} onChange={e=>{const v=e.target.value;const g=parseMapsLink(v);setForm(f=>({...f,maps_url:v,...(g||{})}));}}/>
+       <input placeholder="Location note (optional, ex: exact location confirm cheyali)" value={form.location_note} onChange={e=>setForm({...form,location_note:e.target.value})}/>
+       {mapsLinkFor(form) && <p>Maps link: <a href={mapsLinkFor(form)} target="_blank" rel="noreferrer">📍 Google Maps lo shop location chudandi</a><br/><small>{mapsLinkFor(form)}</small></p>}
        <select value={form.template} onChange={e=>setForm({...form,template:e.target.value})}>
          {Object.entries(TEMPLATES).map(([k,t])=><option key={k} value={k}>Catalog template: {t.label}</option>)}
        </select>
@@ -487,7 +560,7 @@ export default function App(){
          <option value="growth">Growth — ₹{tierFee(form.shop_type,'growth')}/month</option>
          <option value="pro">Pro — ₹{tierFee(form.shop_type,'pro')}/month</option>
        </select>
-       <p><small>{TIER_FEATURES[form.plan_tier||'starter']}</small></p>
+       <p><small>{TIER_FEATURES[form.plan_tier||'starter'].join(' • ')}</small></p>
        <label><b>Plan duration (7 days free trial tarvata):</b></label>
        <select value={form.plan_duration||'monthly'} onChange={e=>{const dur=e.target.value;
          setForm({...form,plan_duration:dur,plan_total:planTotalFor(form.monthly_fee,dur),amount_due:(Number(form.setup_fee)||0)+planTotalFor(form.monthly_fee,dur),renewal_date:addMonths(form.due_date||addDays(form.trial_end,1),DURATIONS[dur].months)});}}>
@@ -507,6 +580,19 @@ export default function App(){
        <label><b>Amount due ₹ (setup + plan total, auto)</b></label><input type="number" placeholder="Amount due ₹" value={form.amount_due} onChange={e=>setForm({...form,amount_due:e.target.value})}/>
        <label><b>Payment due date</b></label><input type="date" value={form.due_date} onChange={e=>setForm({...form,due_date:e.target.value})}/>
        <input type="number" placeholder="Grace period days" value={form.grace_days} onChange={e=>setForm({...form,grace_days:e.target.value})}/>
+       <h4>🛵 Delivery settings</h4>
+       <p><small>Client delivery ela chestharu, entha radius lo chestharu ikkada set cheyandi. Customer demo lo kanipisthundi.</small></p>
+       <label style={{display:'flex',gap:8,alignItems:'center',margin:'8px 0'}}><input type="checkbox" style={{width:'auto'}} checked={form.delivery_available!==false} onChange={e=>setForm({...form,delivery_available:e.target.checked})}/> Delivery available</label>
+       <label><b>Delivery radius (km)</b></label>
+       <select value={form.delivery_radius_km} onChange={e=>setForm({...form,delivery_radius_km:e.target.value})}>
+         <option value={1}>1 km</option><option value={2}>2 km</option><option value={3}>3 km</option><option value={5}>5 km</option><option value={10}>10 km</option><option value={15}>15 km</option>
+       </select>
+       <label><b>Delivery charge ₹</b></label><input type="number" min="0" value={form.delivery_charge} onChange={e=>setForm({...form,delivery_charge:e.target.value})}/>
+       <label><b>Free delivery above ₹ (0 = free delivery ledu)</b></label><input type="number" min="0" value={form.free_delivery_above} onChange={e=>setForm({...form,free_delivery_above:e.target.value})}/>
+       <label><b>Minimum order ₹</b></label><input type="number" min="0" value={form.min_order} onChange={e=>setForm({...form,min_order:e.target.value})}/>
+       <label><b>Delivery time (minutes)</b></label><input type="number" min="0" value={form.delivery_time_mins} onChange={e=>setForm({...form,delivery_time_mins:e.target.value})}/>
+       <label style={{display:'flex',gap:8,alignItems:'center',margin:'8px 0'}}><input type="checkbox" style={{width:'auto'}} checked={form.pickup_available!==false} onChange={e=>setForm({...form,pickup_available:e.target.checked})}/> Pickup available (customer shop ki vachi teesukovachu)</label>
+       <p>Customer ki ila kanipisthundi: <b>{deliveryText(form)}</b></p>
        <button className="btn">{editingId?'Save changes':'Add business (7-day trial)'}</button>
        {editingId && <button type="button" className="ghost" onClick={()=>{setEditingId(null);setForm(emptyForm);}}>Cancel edit</button>}
      </form>
@@ -514,7 +600,7 @@ export default function App(){
 
    {tab==='Catalog/Menu' && <div>
      <div className="card"><h3>Catalog / Menu</h3>
-       <label><b>Business select cheyandi:</b></label>
+     <label><b>Business select cheyandi:</b></label>
        <select value={catalogClient?catalogClient.id:''} onChange={e=>{setCatalogClientId(Number(e.target.value));setCatalogCategory('All');setUseCustomCategory(false);}}>
          {clients.map(c=><option key={c.id} value={c.id}>{c.shop_name}</option>)}
        </select>
@@ -523,6 +609,12 @@ export default function App(){
 
      {catalogClient && <>
      {isStopped(catalogClient) && <div className="demo">⛔ SERVICE STOPPED — payment pending, catalog customer ki pani cheyadu.</div>}
+     <div className="card"><h3>🛵 Delivery settings — {catalogClient.shop_name}</h3>
+       <p><b>{deliveryText(catalogClient)}</b></p>
+       <p><small>Radius / charge / free delivery / minimum order / time change cheyalante Clients tab lo Edit lo set cheyandi. Customer demo lo ee details kanipistayi, order total lo delivery charge add avuthundi.</small></p>
+       <p>{locationText(catalogClient)}{mapsLinkFor(catalogClient)?<> · <a href={mapsLinkFor(catalogClient)} target="_blank" rel="noreferrer">📍 Google Maps lo chudandi</a></>:''}</p>
+       <button className="ghost" onClick={()=>editClient(catalogClient)}>✏️ Delivery + geo location settings edit cheyandi</button>
+     </div>
      <div className="card"><h3>📋 Catalog template</h3>
        <p>Template select chesi apply chesthe SAMPLE categories/items vastayi. Tarvata edit/delete cheyachu, photo add cheyachu.</p>
        <select value={templateChoice} onChange={e=>setTemplateChoice(e.target.value)}>
@@ -623,6 +715,8 @@ export default function App(){
        <div className="row"><b>₹{o.total} — {o.status}</b><span>{o.source}{c?' · '+c.shop_name:''}</span></div>
        <div>{o.customer_name}{o.customer_phone?' · '+o.customer_phone:''}</div>
        <div>{(o.items||[]).map((i,x)=><span key={x}>{i.qty||1} x {i.name} </span>)}</div>
+       {(o.customer_address||o.distance_km!=null) && <div><small>{o.customer_address?'📍 '+o.customer_address:''}{o.customer_landmark?', Landmark: '+o.customer_landmark:''}{o.distance_km!=null?' · Distance '+o.distance_km+' km ('+(o.within_radius?'radius lopala ✅':'radius bayata ❌')+')':''}</small></div>}
+       {(o.fulfillment||o.delivery_charge!=null) && <div><small>{o.fulfillment==='pickup'?'🏪 Pickup':'🛵 Delivery'}{o.subtotal!=null?' · Items ₹'+o.subtotal:''}{o.delivery_charge!=null?' · Delivery charge ₹'+o.delivery_charge:''} · <b>Total ₹{o.total}</b></small></div>}
        <div style={{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}}>
          {['pending','confirmed','delivered','cancelled'].map(s=>
            <button key={s} onClick={()=>setStatus(o.id,s)}
@@ -715,7 +809,7 @@ export default function App(){
            <option value="starter">Starter — ₹{tierFee(billClient.shop_type,'starter')}/month</option>
            <option value="growth">Growth — ₹{tierFee(billClient.shop_type,'growth')}/month</option>
            <option value="pro">Pro — ₹{tierFee(billClient.shop_type,'pro')}/month</option></select>
-         <p><small>{TIER_FEATURES[billClient.plan_tier||'starter']}</small></p>
+         <p><small>{TIER_FEATURES[billClient.plan_tier||'starter'].join(' • ')}</small></p>
          <label>Plan duration</label><select value={billClient.plan_duration||'monthly'} onChange={e=>updateClientFields(billClient,billingCalc(billClient,{plan_duration:e.target.value}))}>
            <option value="monthly">Monthly — ₹{billClient.monthly_fee}/month</option>
            <option value="6months">6 Months — ₹{planTotalFor(billClient.monthly_fee,'6months')} (5 months pay, 1 month FREE)</option>
@@ -740,19 +834,19 @@ export default function App(){
    </div>}
 
    {tab==='Pricing' && <div>
-     <div className="card"><h3>🎁 Free Trial — ₹0</h3><p>Prathi business ki <b>7 days free trial</b>. Trial tarvata plan select cheyali, lekapothe service stop.</p></div>
+     <div className="card"><h3>🎁 Free Trial — ₹0 (7 days)</h3><ul>{TRIAL_FEATURES.map(f=><li key={f}>✅ {f}</li>)}</ul><p>Trial tarvata plan select cheyali, lekapothe service stop.</p></div>
      {Object.entries(PRICING).map(([g,pr])=><div className="card" key={g}>
        <h3>{pr.label}</h3>
        <p>Setup (one time): <b>₹{pr.setup}</b> · 6 months = 5 months pay (1 FREE) · 1 year = 10 months pay (2 FREE)</p>
        {Object.entries(pr.tiers).map(([tier,fee])=><div key={tier} style={{borderTop:'1px solid #eee',padding:'10px 0'}}>
          <div className="row"><b>{TIER_LABEL[tier]}{tier==='growth'?' ⭐':tier==='pro'?' ⭐⭐':''}</b><span className="big" style={{fontSize:22}}>₹{fee}/month</span></div>
-         <p><small>{TIER_FEATURES[tier]}</small></p>
+         <ul style={{margin:'6px 0',paddingLeft:20}}>{TIER_FEATURES[tier].map(f=><li key={f}>✅ {f}</li>)}</ul>
          <div className="row"><span>Monthly</span><span>₹{pr.setup} setup + ₹{fee} = <b>₹{pr.setup+fee}</b></span></div>
          <div className="row"><span>6 Months (1 month FREE, saving ₹{fee})</span><span>₹{pr.setup} + ₹{fee*5} = <b>₹{pr.setup+fee*5}</b></span></div>
          <div className="row"><span>1 Year (2 months FREE, saving ₹{fee*2})</span><span>₹{pr.setup} + ₹{fee*10} = <b>₹{pr.setup+fee*10}</b></span></div>
        </div>)}
      </div>)}
-     <div className="card"><p>Example: RK Foods (Food) — setup ₹4,000 + ₹2,500/month. Monthly first payment ₹6,500, 6 months ₹16,500, 1 year ₹29,000. Jewellery shop — setup ₹5,000 + ₹3,500/month, 1 year ₹40,000.</p></div>
+     <div className="card"><p><small>Note: Real WhatsApp API provider cost separate ga untundi, inka connect cheyaledu — ippudu demo simulation matrame. First paying client tarvata API connect chestham.</small></p><p>Example: RK Foods (Food) — setup ₹4,000 + ₹2,500/month. Monthly first payment ₹6,500, 6 months ₹16,500, 1 year ₹29,000. Jewellery shop — setup ₹5,000 + ₹3,500/month, 1 year ₹40,000.</p></div>
    </div>}
 
    {tab==='Settings' && <div className="card"><h3>Your business</h3>
