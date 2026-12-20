@@ -1,10 +1,35 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-const seedClients = [{id:1,shop_name:'RK Foods',shop_type:'restaurant',owner_name:'Rama Krishna',whatsapp_number:'9515543247',address:'Nandhi Nagar, Road No 14, Banjara Hills',timings:'Morning 7 AM to 12 PM',plan:'trial',status:'trial',template:'restaurant',trial_start:'2026-12-20',trial_end:'2026-12-26',setup_fee:4999,monthly_fee:2999,amount_due:7998,due_date:'2026-12-27',grace_days:3,service_stopped:false,reminder_count:0,last_reminder:''}];
-const PLAN_FEES={trial:0,starter:2999,growth:4999,pro:7999};
+const seedClients = [{id:1,shop_name:'RK Foods',shop_type:'restaurant',owner_name:'Rama Krishna',whatsapp_number:'9515543247',address:'Nandhi Nagar, Road No 14, Banjara Hills',timings:'Morning 7 AM to 12 PM',plan:'trial',plan_tier:'starter',plan_duration:'monthly',status:'trial',template:'restaurant',trial_start:'2026-12-20',trial_end:'2026-12-26',setup_fee:4000,monthly_fee:2500,plan_total:2500,amount_due:6500,due_date:'2026-12-27',renewal_date:'2027-01-27',grace_days:3,service_stopped:false,reminder_count:0,last_reminder:''}];
+// Pricing by business category
+const PRICING={
+ A:{label:'Group A — Food/Restaurant, Salon, Bike Service, Flower Bouquet, Clinic',setup:4000,monthly:2500,tiers:{starter:2500,growth:4000,pro:6000}},
+ B:{label:'Group B — Jewellery, Fashion, Footwear',setup:5000,monthly:3500,tiers:{starter:3500,growth:5500,pro:8000}}};
+const TIER_LABEL={starter:'Starter',growth:'Growth',pro:'Pro'};
+const TIER_FEATURES={
+ starter:'Catalog/menu with photos, WhatsApp order demo, order list, payment reminders, 7-day free trial',
+ growth:'Starter anni + customer list, client reports, CSV master data import, billing + auto service stop',
+ pro:'Growth anni + advanced reports, custom catalog templates, priority support, ekkuva categories/products'};
+const TYPE_GROUP={restaurant:'A',salon:'A',bikeservice:'A',flowerbouquet:'A',clinic:'A',kirana:'A',panshop:'A',coaching:'A',other:'A',jewellery:'B',fashion:'B',footwear:'B'};
+const DURATIONS={monthly:{label:'Monthly',months:1,payMonths:1,free:0},'6months':{label:'6 Months (5 months pay, 1 month FREE)',months:6,payMonths:5,free:1},'1year':{label:'1 Year (10 months pay, 2 months FREE)',months:12,payMonths:10,free:2}};
+const pricingForType=t=>PRICING[TYPE_GROUP[t]||'A'];
+const tierFee=(t,tier)=>pricingForType(t).tiers[tier]||pricingForType(t).tiers.starter;
+const planTotalFor=(monthly,dur)=>(Number(monthly)||0)*(DURATIONS[dur]||DURATIONS.monthly).payMonths;
 const todayStr=()=>new Date().toISOString().slice(0,10);
 const addDays=(d,n)=>{const x=new Date(d+'T00:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
-function migrateClient(c){const start=c.trial_start||todayStr();return {trial_start:start,trial_end:c.trial_end||addDays(start,6),setup_fee:c.setup_fee??4999,monthly_fee:c.monthly_fee??(PLAN_FEES[c.plan]||2999),amount_due:c.amount_due??((c.setup_fee??4999)+(c.monthly_fee??(PLAN_FEES[c.plan]||2999))),due_date:c.due_date||addDays(c.trial_end||addDays(start,6),1),grace_days:c.grace_days??3,service_stopped:!!c.service_stopped,reminder_count:c.reminder_count||0,last_reminder:c.last_reminder||'',...c};}
+const addMonths=(d,n)=>{const [y,m,dd]=String(d).split('-').map(Number);return fmtDate(new Date(y,m-1+n,dd));};
+function migrateClient(c0){const c={...c0};const start=c.trial_start||todayStr();
+ if(c.shop_name==='RK Foods'&&c.whatsapp_number==='9515543247'&&start==='2026-12-20'&&c.trial_end==='2026-12-25'){c.trial_end='2026-12-26';if(c.due_date==='2026-12-25')c.due_date='2026-12-27';}
+ const trialEnd=c.trial_end||addDays(start,6);const due=c.due_date||addDays(trialEnd,1);
+ const dur=DURATIONS[c.plan_duration]?c.plan_duration:'monthly';const pr=pricingForType(c.shop_type);
+ const tier=TIER_LABEL[c.plan_tier]?c.plan_tier:(TIER_LABEL[c.plan]?c.plan:'starter');
+ // Old pricing (setup 4999 / monthly 2999, 4999 or 7999) -> new category + tier pricing, RK Foods included
+ const oldDefault=(Number(c.setup_fee)===4999||[2999,4999,7999].includes(Number(c.monthly_fee)));
+ const setup=oldDefault||c.setup_fee==null?pr.setup:Number(c.setup_fee);
+ const monthly=oldDefault||c.monthly_fee==null?pr.tiers[tier]:Number(c.monthly_fee);
+ const planTotal=planTotalFor(monthly,dur);
+ const amountDue=oldDefault||c.amount_due==null?setup+planTotal:Number(c.amount_due);
+ return {...c,trial_start:start,trial_end:trialEnd,plan_tier:tier,plan_duration:dur,setup_fee:setup,monthly_fee:monthly,plan_total:planTotal,amount_due:amountDue,due_date:due,renewal_date:c.renewal_date&&!oldDefault?c.renewal_date:addMonths(due,DURATIONS[dur].months),grace_days:c.grace_days??3,service_stopped:!!c.service_stopped,reminder_count:c.reminder_count||0,last_reminder:c.last_reminder||''};}
 const seedMenu = [
  {id:1,client_id:1,name:'Idly',price:30,category:'Breakfast',description:'Soft idly with chutney & sambar',image:'',available:true},
  {id:2,client_id:1,name:'Poori',price:40,category:'Breakfast',description:'Poori with curry',image:'',available:true},
@@ -12,7 +37,7 @@ const seedMenu = [
  {id:4,client_id:1,name:'Wada',price:40,category:'Breakfast',description:'Crispy wada',image:'',available:true}];
 const seedBiz = {business_name:'Your AI Automation Business',owner:'Ramesh',city:'Hyderabad',whatsapp_number:'9963886097',upi_id:'',phonepe_number:'9963886097',gpay_number:'9963886097',paytm_number:'',account_holder:'Ramesh',qr_image:''};
 const tabs = ['Pitch & Demo','Dashboard','Clients','Catalog/Menu','Orders','Customers','Reports','Client Reports','Pricing','Settings'];
-const emptyForm = {shop_name:'',owner_name:'',whatsapp_number:'',address:'',timings:'',shop_type:'restaurant',plan:'trial',status:'trial',template:'restaurant',trial_start:todayStr(),trial_end:addDays(todayStr(),6),setup_fee:4999,monthly_fee:2999,amount_due:7998,due_date:addDays(todayStr(),7),grace_days:3};
+const emptyForm = {shop_name:'',owner_name:'',whatsapp_number:'',address:'',timings:'',shop_type:'restaurant',plan:'trial',plan_tier:'starter',plan_duration:'monthly',status:'trial',template:'restaurant',trial_start:todayStr(),trial_end:addDays(todayStr(),6),setup_fee:4000,monthly_fee:2500,plan_total:2500,amount_due:6500,due_date:addDays(todayStr(),7),renewal_date:addMonths(addDays(todayStr(),7),1),grace_days:3};
 const emptyItem = {name:'',price:'',category:'',description:'',image:'',available:true};
 
 const TEMPLATES = {
@@ -68,6 +93,29 @@ const TEMPLATES = {
   coaching:{label:'Coaching courses',items:[
     ['Maths (Monthly)',2000,'Courses',''],['Science (Monthly)',2000,'Courses',''],
     ['English Speaking',3000,'Courses',''],['Demo Class',0,'Free','First class free']]},
+  flowerbouquet:{label:'Flower Bouquet catalogue',items:[
+    ['Rose Bouquet (12)',599,'Bouquets','Fresh red roses'],['Mixed Flower Bouquet',799,'Bouquets','Seasonal flowers'],
+    ['Red Roses (Dozen)',499,'Roses',''],['Pink Roses (Dozen)',549,'Roses',''],
+    ['Lily Bouquet',899,'Lilies',''],['Orchid Bouquet',1299,'Orchids','Premium'],
+    ['Marigold Garland',299,'Garlands','Temple / pooja'],['Jasmine Garland',399,'Garlands',''],
+    ['Money Plant',299,'Plants','With pot'],['Lucky Bamboo',399,'Plants',''],
+    ['Bouquet + Cake Combo',999,'Gifts','Birthday combo'],['Teddy + Bouquet',899,'Gifts',''],
+    ['Wedding Garland Set',2499,'Wedding','Bride + groom'],['Stage Flower Decoration',9999,'Wedding','Price by design']]},
+  fashion:{label:'Fashion catalogue',items:[
+    ['Silk Saree',2999,'Sarees',''],['Cotton Saree',999,'Sarees','Daily wear'],
+    ['Anarkali Kurti',1299,'Kurtis',''],['Straight Kurti',799,'Kurtis',''],
+    ['Party Dress',1999,'Dresses',''],['Maxi Dress',1199,'Dresses',''],
+    ['Formal Shirt',899,'Shirts',''],['Casual Shirt',699,'Shirts',''],
+    ['Printed T-Shirt',499,'T-Shirts',''],['Plain T-Shirt',399,'T-Shirts',''],
+    ['Slim Fit Jeans',1299,'Jeans',''],['Kids Frock',799,'Kids Wear',''],['Kids T-Shirt Set',599,'Kids Wear',''],
+    ['Lehenga Choli',3999,'Ethnic',''],['Sherwani',4999,'Ethnic','']]},
+  footwear:{label:'Footwear catalogue',items:[
+    ['Casual Shoes',1499,'Shoes',''],['Leather Shoes',2499,'Formal',''],
+    ['Running Shoes',1999,'Sports Shoes',''],['Training Shoes',1699,'Sports Shoes',''],
+    ['Kolhapuri Sandals',899,'Sandals',''],['Daily Sandals',599,'Sandals',''],
+    ['Home Slippers',299,'Slippers',''],['Flip Flops',349,'Slippers',''],
+    ['Kids Shoes',799,'Kids Footwear',''],['Kids Sandals',499,'Kids Footwear',''],
+    ['Block Heels',1299,'Heels',''],['Ankle Boots',2999,'Boots','']]},
 };
 const CATEGORIES_BY_TYPE = {
   restaurant:['Breakfast','Lunch','Snacks','Dinner','Biryani & Rice','Chinese','Tandoori & Roti','South Indian','North Indian','Fast Food','Pizza & Burger','Juices & Shakes','Ice Cream','Sweets','Tea & Coffee','Soups','Starters','Main Course','Combos'],
@@ -78,6 +126,9 @@ const CATEGORIES_BY_TYPE = {
   kirana:['Groceries','Dairy','Home Care','Personal Care'],
   clinic:['Consultation','Tests','Care'],
   coaching:['Courses','Free'],
+  flowerbouquet:['Bouquets','Roses','Lilies','Orchids','Garlands','Plants','Gifts','Wedding'],
+  fashion:['Sarees','Kurtis','Dresses','Shirts','T-Shirts','Jeans','Kids Wear','Ethnic'],
+  footwear:['Shoes','Sandals','Slippers','Sports Shoes','Formal','Kids Footwear','Heels','Boots'],
   other:['General'],
 };
 const CSV_EXAMPLE = 'name,price,category,description,image_url\nMasala Dosa,80,Breakfast,Crispy dosa,\nChicken Biryani,249,Lunch,Hyderabadi dum,https://example.com/biryani.jpg';
@@ -198,15 +249,22 @@ export default function App(){
    if(c.due_date && todayStr()>addDays(c.due_date,Number(c.grace_days)||0)) return 'overdue';
    return 'pending'; }
  const billClient=clients.find(c=>c.id===billClientId)||clients[0];
- const mrr=clients.filter(c=>!isStopped(c)&&c.plan!=='trial').reduce((s,c)=>s+(Number(c.monthly_fee)||PLAN_FEES[c.plan]||0),0);
+ const mrr=clients.filter(c=>!isStopped(c)&&c.plan!=='trial').reduce((s,c)=>s+(Number(c.monthly_fee)||0),0);
+ const potentialMrr=clients.filter(c=>!isStopped(c)).reduce((s,c)=>s+(Number(c.monthly_fee)||0),0);
  function updateClientField(c,field,value){ setClients(x=>x.map(y=>y.id===c.id?{...y,[field]:value}:y)); }
+ function updateClientFields(c,obj){ setClients(x=>x.map(y=>y.id===c.id?{...y,...obj}:y)); }
+ // Recalculate billing when type / duration / fees change: amount due = setup + plan total
+ function billingCalc(c,patch){ const m={...c,...patch}; const dur=DURATIONS[m.plan_duration]?m.plan_duration:'monthly';
+   const plan_total=planTotalFor(m.monthly_fee,dur);
+   return {...patch,plan_duration:dur,plan_total,amount_due:(Number(m.setup_fee)||0)+plan_total,
+     renewal_date:addMonths(m.due_date||addDays(m.trial_end||todayStr(),1),DURATIONS[dur].months)}; }
  function recordPayment(e){ e.preventDefault(); if(!billClient||!(Number(payForm.amount)>0))return;
    const amt=Number(payForm.amount); const cleared=amt>=pendingFor(billClient);
    setPayments(p=>[{id:Date.now(),client_id:billClient.id,amount:amt,date:payForm.date,method:payForm.method,note:payForm.note},...p]);
    if(cleared) setClients(x=>x.map(y=>y.id===billClient.id?{...y,service_stopped:false,auto_stop_override:false,status:y.plan==='trial'?'active':y.status}:y));
    setPayForm({amount:'',date:todayStr(),method:'UPI',note:''}); alert(cleared?'Payment record ayyindi ✅ Service auto REACTIVATE ayyindi ▶':'Payment record ayyindi ✅'); }
  function reminderLink(c){ const pend=pendingFor(c);
-   const msg=`Namaste ${c.owner_name||''} anna, ${c.shop_name} WhatsApp AI Assistant payment reminder. Plan: ${c.plan}, pending amount: ₹${pend}, due date: ${c.due_date}. Trial: ${c.trial_start} to ${c.trial_end}. Dayachesi payment cheyandi, lekapothe ${autoStopDate(c)} nundi service AUTO STOP avuthundi.\n${paymentDetailsText(c)}\n- ${biz.owner||'Ramesh'}`;
+   const dur=DURATIONS[c.plan_duration]||DURATIONS.monthly; const msg=`Namaste ${c.owner_name||''} anna, ${c.shop_name} WhatsApp AI Assistant payment reminder. Plan: ${TIER_LABEL[c.plan_tier]||'Starter'} ${dur.label} — setup ₹${c.setup_fee} + plan ₹${c.plan_total??planTotalFor(c.monthly_fee,c.plan_duration)} (₹${c.monthly_fee}/month), pending amount: ₹${pend}, due date: ${c.due_date}, renewal date: ${c.renewal_date||''}. Free trial: ${c.trial_start} to ${c.trial_end}. Dayachesi payment cheyandi, lekapothe ${autoStopDate(c)} nundi service AUTO STOP avuthundi.\n${paymentDetailsText(c)}\n- ${biz.owner||'Ramesh'}`;
    const num=String(c.whatsapp_number||'').replace(/\D/g,''); const full=num.length===10?'91'+num:num;
    return `https://wa.me/${full}?text=${encodeURIComponent(msg)}`; }
  function sendReminder(c){ setClients(x=>x.map(y=>y.id===c.id?{...y,reminder_count:(y.reminder_count||0)+1,last_reminder:todayStr()}:y)); }
@@ -227,7 +285,7 @@ export default function App(){
  }
 
  function saveClient(e){ e.preventDefault();
-   const clean={...form,setup_fee:Number(form.setup_fee)||0,monthly_fee:Number(form.monthly_fee)||0,amount_due:Number(form.amount_due)||0,grace_days:Number(form.grace_days)||0};
+   const dur=DURATIONS[form.plan_duration]?form.plan_duration:'monthly'; const clean={...form,plan_tier:TIER_LABEL[form.plan_tier]?form.plan_tier:'starter',plan_duration:dur,setup_fee:Number(form.setup_fee)||0,monthly_fee:Number(form.monthly_fee)||0,plan_total:planTotalFor(form.monthly_fee,dur),amount_due:Number(form.amount_due)||0,renewal_date:addMonths(form.due_date||addDays(form.trial_end,1),DURATIONS[dur].months),grace_days:Number(form.grace_days)||0};
    if(editingId){ setClients(x=>x.map(c=>c.id===editingId?{...c,...clean}:c)); alert('Client updated: '+form.shop_name); }
    else { const c=migrateClient({id:Date.now(),...clean,service_stopped:false,reminder_count:0,last_reminder:''}); setClients(x=>[...x,c]); setSelectedClientId(c.id); alert('Client added: '+form.shop_name); }
    setForm(emptyForm); setEditingId(null);
@@ -235,7 +293,7 @@ export default function App(){
  function editClient(c){ setEditingId(c.id);
    setForm({shop_name:c.shop_name||'',owner_name:c.owner_name||'',whatsapp_number:c.whatsapp_number||'',
      address:c.address||'',timings:c.timings||'',shop_type:c.shop_type||'restaurant',
-     plan:c.plan||'trial',status:c.status||'trial',template:c.template||'restaurant',trial_start:c.trial_start||todayStr(),trial_end:c.trial_end||'',setup_fee:c.setup_fee??4999,monthly_fee:c.monthly_fee??2999,amount_due:c.amount_due??7998,due_date:c.due_date||'',grace_days:c.grace_days??3});
+     plan:c.plan||'trial',plan_tier:c.plan_tier||'starter',plan_duration:c.plan_duration||'monthly',status:c.status||'trial',template:c.template||'restaurant',trial_start:c.trial_start||todayStr(),trial_end:c.trial_end||'',setup_fee:c.setup_fee??pricingForType(c.shop_type).setup,monthly_fee:c.monthly_fee??pricingForType(c.shop_type).monthly,plan_total:c.plan_total??planTotalFor(c.monthly_fee,c.plan_duration),amount_due:c.amount_due??6500,due_date:c.due_date||'',renewal_date:c.renewal_date||'',grace_days:c.grace_days??3});
    setTab('Clients'); setTimeout(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'}),50);
  }
  function deleteClient(c){
@@ -340,7 +398,7 @@ export default function App(){
    {tab==='Pitch & Demo' && <div>
      <div className="demo">DEMO SIMULATION — real WhatsApp API not connected yet.</div>
      <div className="card"><h2>Customer orders on WhatsApp, AI replies instantly</h2>
-     <p>No missed orders. Owner gets order list. Setup ₹9,999 (first 3 clients ₹4,999) + ₹2,999/month. 7-day free trial.</p>
+     <p>No missed orders. Owner gets order list. 7-day FREE trial. Food/Salon/Bike Service/Flower Bouquet/Clinic: setup ₹4,000 + ₹2,500/month. Jewellery/Fashion/Footwear: setup ₹5,000 + ₹3,500/month. 6 months plan = 1 month FREE, 1 year plan = 2 months FREE.</p>
      <label><b>Business select cheyandi:</b></label>
      <select value={selectedClient?selectedClient.id:''} onChange={e=>pickClient(Number(e.target.value))}>
        {clients.map(c=><option key={c.id} value={c.id}>{c.shop_name} ({c.shop_type})</option>)}
@@ -373,7 +431,7 @@ export default function App(){
        <div className="card"><div className="big">{orders.length}</div>Orders</div>
        <div className="card"><div className="big">{orders.filter(o=>o.status==='pending').length}</div>Pending</div>
        <div className="card"><div className="big">₹{revenue}</div>Revenue</div>
-       <div className="card"><div className="big">₹50,000</div>Monthly goal — {clients.length} client(s), need 17 at ₹2,999</div>
+       <div className="card"><div className="big">₹50,000</div>Monthly goal — {clients.length} client(s), potential ₹{potentialMrr}/month (20 clients at ₹2,500 leka ~15 at ₹3,500)</div>
      </div>
      <div className="card"><h3>Clients</h3>
        {clients.map(c=><div className="row" key={c.id}><span><b>{c.shop_name}</b> · {c.status}</span>
@@ -387,7 +445,7 @@ export default function App(){
      {clients.length===0 && <div className="card">No clients yet. Kindha form lo add cheyandi.</div>}
      {clients.map(c=><div className="card" key={c.id}><b>{c.shop_name}</b> ({c.shop_type})<br/>
        Owner: {c.owner_name} · WhatsApp: {c.whatsapp_number}<br/>{c.address}<br/>
-       {c.timings} · Plan: {c.plan} · {c.status} · {menu.filter(m=>m.client_id===c.id).length} catalog items<br/>💰 Payment: <b>{payStatus(c)}</b> · Pending ₹{pendingFor(c)} · Due {c.due_date} · Trial {c.trial_start} to {c.trial_end}
+       {c.timings} · {TIER_LABEL[c.plan_tier]||'Starter'} · {(DURATIONS[c.plan_duration]||DURATIONS.monthly).label} · Setup ₹{c.setup_fee} + ₹{c.monthly_fee}/month · {c.status} · {menu.filter(m=>m.client_id===c.id).length} catalog items<br/>💰 Payment: <b>{payStatus(c)}</b> · Pending ₹{pendingFor(c)} · Due {c.due_date} · Renewal {c.renewal_date} · Trial {c.trial_start} to {c.trial_end}
        <div style={{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}}>
          <button className="btn" style={{width:'auto',flex:1}} onClick={()=>editClient(c)}>✏️ Edit</button>
          <button className="btn" style={{width:'auto',flex:1,background:'#e7f6f0'}}
@@ -397,30 +455,54 @@ export default function App(){
      <form className="card" onSubmit={saveClient}><h3>{editingId?'Edit business':'Add business (manual entry)'}</h3>
        <input required placeholder="Shop / business name" value={form.shop_name} onChange={e=>setForm({...form,shop_name:e.target.value})}/>
        <input placeholder="Owner name" value={form.owner_name} onChange={e=>setForm({...form,owner_name:e.target.value})}/>
-       <select value={form.shop_type} onChange={e=>setForm({...form,shop_type:e.target.value,template:TEMPLATES[e.target.value]?e.target.value:form.template})}>
-         <option value="restaurant">Restaurant</option><option value="jewellery">Jewellery</option>
-         <option value="salon">Salon</option><option value="kirana">Kirana</option>
-         <option value="clinic">Clinic</option><option value="coaching">Coaching</option><option value="panshop">Pan Shop</option><option value="bikeservice">Bike Service</option><option value="other">Other</option>
+       <label><b>Business type (pricing auto ga vastundi):</b></label>
+       <select value={form.shop_type} onChange={e=>{const t=e.target.value;const pr=pricingForType(t);const dur=form.plan_duration||'monthly';
+         const mf=pr.tiers[form.plan_tier||'starter']||pr.monthly; setForm({...form,shop_type:t,template:TEMPLATES[t]?t:form.template,setup_fee:pr.setup,monthly_fee:mf,plan_total:planTotalFor(mf,dur),amount_due:pr.setup+planTotalFor(mf,dur)});}}>
+         <option value="restaurant">Restaurant / Food — ₹4,000 + ₹2,500/mo</option>
+         <option value="salon">Salon — ₹4,000 + ₹2,500/mo</option>
+         <option value="bikeservice">Bike Service — ₹4,000 + ₹2,500/mo</option>
+         <option value="flowerbouquet">Flower Bouquet — ₹4,000 + ₹2,500/mo</option>
+         <option value="clinic">Clinic — ₹4,000 + ₹2,500/mo</option>
+         <option value="jewellery">Jewellery — ₹5,000 + ₹3,500/mo</option>
+         <option value="fashion">Fashion — ₹5,000 + ₹3,500/mo</option>
+         <option value="footwear">Footwear — ₹5,000 + ₹3,500/mo</option>
+         <option value="kirana">Kirana — ₹4,000 + ₹2,500/mo</option>
+         <option value="panshop">Pan Shop — ₹4,000 + ₹2,500/mo</option>
+         <option value="coaching">Coaching — ₹4,000 + ₹2,500/mo</option>
+         <option value="other">Other — ₹4,000 + ₹2,500/mo</option>
        </select>
+       <p>{PRICING[TYPE_GROUP[form.shop_type]||'A'].label}: setup ₹{pricingForType(form.shop_type).setup} · Starter ₹{pricingForType(form.shop_type).tiers.starter} · Growth ₹{pricingForType(form.shop_type).tiers.growth} · Pro ₹{pricingForType(form.shop_type).tiers.pro} /month</p>
        <input placeholder="WhatsApp number" value={form.whatsapp_number} onChange={e=>setForm({...form,whatsapp_number:e.target.value})}/>
        <input placeholder="Address / area" value={form.address} onChange={e=>setForm({...form,address:e.target.value})}/>
        <input placeholder="Timings (ex: Morning 7 AM to 12 PM)" value={form.timings} onChange={e=>setForm({...form,timings:e.target.value})}/>
        <select value={form.template} onChange={e=>setForm({...form,template:e.target.value})}>
          {Object.entries(TEMPLATES).map(([k,t])=><option key={k} value={k}>Catalog template: {t.label}</option>)}
        </select>
-       <select value={form.plan} onChange={e=>setForm({...form,plan:e.target.value})}>
-         <option value="trial">Plan: Free Trial</option><option value="starter">Plan: Starter ₹2,999</option>
-         <option value="growth">Plan: Growth ₹4,999</option><option value="pro">Plan: Pro ₹7,999</option>
+       <label><b>Plan tier select cheyandi:</b></label>
+       <select value={form.plan_tier||'starter'} onChange={e=>{const tier=e.target.value;const mf=tierFee(form.shop_type,tier);const dur=form.plan_duration||'monthly';
+         setForm({...form,plan_tier:tier,monthly_fee:mf,plan_total:planTotalFor(mf,dur),amount_due:(Number(form.setup_fee)||0)+planTotalFor(mf,dur)});}}>
+         <option value="starter">Starter — ₹{tierFee(form.shop_type,'starter')}/month</option>
+         <option value="growth">Growth — ₹{tierFee(form.shop_type,'growth')}/month</option>
+         <option value="pro">Pro — ₹{tierFee(form.shop_type,'pro')}/month</option>
        </select>
+       <p><small>{TIER_FEATURES[form.plan_tier||'starter']}</small></p>
+       <label><b>Plan duration (7 days free trial tarvata):</b></label>
+       <select value={form.plan_duration||'monthly'} onChange={e=>{const dur=e.target.value;
+         setForm({...form,plan_duration:dur,plan_total:planTotalFor(form.monthly_fee,dur),amount_due:(Number(form.setup_fee)||0)+planTotalFor(form.monthly_fee,dur),renewal_date:addMonths(form.due_date||addDays(form.trial_end,1),DURATIONS[dur].months)});}}>
+         <option value="monthly">Monthly — ₹{form.monthly_fee}/month</option>
+         <option value="6months">6 Months — ₹{planTotalFor(form.monthly_fee,'6months')} (5 months pay, 1 month FREE)</option>
+         <option value="1year">1 Year — ₹{planTotalFor(form.monthly_fee,'1year')} (10 months pay, 2 months FREE)</option>
+       </select>
+       <p>💰 Total amount due = setup ₹{form.setup_fee} + plan ₹{planTotalFor(form.monthly_fee,form.plan_duration||'monthly')} = <b>₹{(Number(form.setup_fee)||0)+planTotalFor(form.monthly_fee,form.plan_duration||'monthly')}</b>{(DURATIONS[form.plan_duration||'monthly'].free)>0?' · Saving ₹'+((Number(form.monthly_fee)||0)*DURATIONS[form.plan_duration].free)+' FREE':''} · Renewal date: {form.renewal_date}</p>
        <select value={form.status} onChange={e=>setForm({...form,status:e.target.value})}>
          <option value="trial">Status: Trial</option><option value="active">Status: Active</option>
          <option value="paused">Status: Paused</option>
        </select>
-       <label><b>Trial start date</b></label><input type="date" value={form.trial_start} onChange={e=>setForm({...form,trial_start:e.target.value,trial_end:addDays(e.target.value,6),due_date:addDays(e.target.value,7)})}/>
+       <label><b>Trial start date</b></label><input type="date" value={form.trial_start} onChange={e=>setForm({...form,trial_start:e.target.value,trial_end:addDays(e.target.value,6),due_date:addDays(e.target.value,7),renewal_date:addMonths(addDays(e.target.value,7),DURATIONS[form.plan_duration||'monthly'].months)})}/>
        <label><b>Trial end date (7 days)</b></label><input type="date" value={form.trial_end} onChange={e=>setForm({...form,trial_end:e.target.value})}/>
-       <input type="number" placeholder="Setup fee ₹ (first client ₹4,999)" value={form.setup_fee} onChange={e=>setForm({...form,setup_fee:e.target.value})}/>
-       <input type="number" placeholder="Monthly fee ₹" value={form.monthly_fee} onChange={e=>setForm({...form,monthly_fee:e.target.value})}/>
-       <input type="number" placeholder="Amount due ₹ (setup + monthly)" value={form.amount_due} onChange={e=>setForm({...form,amount_due:e.target.value})}/>
+       <label><b>Setup fee ₹</b></label><input type="number" placeholder="Setup fee ₹" value={form.setup_fee} onChange={e=>setForm({...form,setup_fee:e.target.value,amount_due:(Number(e.target.value)||0)+planTotalFor(form.monthly_fee,form.plan_duration||'monthly')})}/>
+       <label><b>Monthly fee ₹</b></label><input type="number" placeholder="Monthly fee ₹" value={form.monthly_fee} onChange={e=>setForm({...form,monthly_fee:e.target.value,plan_total:planTotalFor(e.target.value,form.plan_duration||'monthly'),amount_due:(Number(form.setup_fee)||0)+planTotalFor(e.target.value,form.plan_duration||'monthly')})}/>
+       <label><b>Amount due ₹ (setup + plan total, auto)</b></label><input type="number" placeholder="Amount due ₹" value={form.amount_due} onChange={e=>setForm({...form,amount_due:e.target.value})}/>
        <label><b>Payment due date</b></label><input type="date" value={form.due_date} onChange={e=>setForm({...form,due_date:e.target.value})}/>
        <input type="number" placeholder="Grace period days" value={form.grace_days} onChange={e=>setForm({...form,grace_days:e.target.value})}/>
        <button className="btn">{editingId?'Save changes':'Add business (7-day trial)'}</button>
@@ -559,10 +641,10 @@ export default function App(){
        <p>Total revenue: <b>₹{revenue}</b> · Orders: {orders.length} ·
          Delivered: {orders.filter(o=>o.status==='delivered').length} ·
          Pending: {orders.filter(o=>o.status==='pending').length}</p>
-       <p>Goal: ₹50,000/month = 17 clients x ₹2,999. Current clients: {clients.length}.</p>
+       <p>Goal: ₹50,000/month = 20 clients x ₹2,500 leka ~15 clients x ₹3,500. Current clients: {clients.length}, potential ₹{potentialMrr}/month.</p>
        <div style={{background:'#eee',borderRadius:10,height:16,overflow:'hidden'}}>
-         <div style={{background:'#25d366',height:'100%',width:Math.min(100,clients.length/17*100)+'%'}}/></div>
-       <p>{clients.length}/17 clients ({Math.round(clients.length/17*100)}%)</p>
+         <div style={{background:'#25d366',height:'100%',width:Math.min(100,potentialMrr/50000*100)+'%'}}/></div>
+       <p>₹{potentialMrr} / ₹50,000 per month ({Math.round(potentialMrr/50000*100)}%)</p>
      </div>
      <div className="card"><h3>Per-shop revenue</h3>
        {clients.map(c=>{ const co=orders.filter(o=>o.client_id===c.id&&o.status!=='cancelled');
@@ -585,9 +667,10 @@ export default function App(){
        <div className="row"><b>{c.shop_name}</b><span style={{fontWeight:800,color:st==='paid'?'green':st==='trial'?'#128c7e':'#dc2626'}}>{st.toUpperCase()}</span></div>
        Owner: {c.owner_name} · WhatsApp: {c.whatsapp_number}<br/>
        Free trial: {c.trial_start} to {c.trial_end}<br/>
-       Plan: {c.plan} · Setup ₹{c.setup_fee} · Monthly ₹{c.monthly_fee}<br/>
+       Plan: {TIER_LABEL[c.plan_tier]||'Starter'} · {(DURATIONS[c.plan_duration]||DURATIONS.monthly).label} · {PRICING[TYPE_GROUP[c.shop_type]||'A'].label.split('—')[0]}<br/>
+       Setup ₹{c.setup_fee} + Plan ₹{c.plan_total??planTotalFor(c.monthly_fee,c.plan_duration)} (₹{c.monthly_fee}/month x {(DURATIONS[c.plan_duration]||DURATIONS.monthly).payMonths} months{(DURATIONS[c.plan_duration]||DURATIONS.monthly).free?' + '+(DURATIONS[c.plan_duration]).free+' month FREE, saving ₹'+(Number(c.monthly_fee)||0)*(DURATIONS[c.plan_duration]).free:''})<br/>
        Amount due: ₹{c.amount_due} · Paid: ₹{paidFor(c.id)} · <b>Pending: ₹{pendingFor(c)}</b><br/>
-       Due date: {c.due_date} · Grace: {c.grace_days} days<br/>
+       Due date: {c.due_date} · Renewal date: {c.renewal_date} · Grace: {c.grace_days} days<br/>
        Reminders: {c.reminder_count||0}{c.last_reminder?' · Last: '+c.last_reminder:''}<br/>
        ⛔ Auto-stop date: <b>{autoStopDate(c)||'-'}</b>{isAutoStopped(c)?' — AUTO STOPPED (payment pending, grace ayipoyindi)':pendingFor(c)>0?' — aa date ki payment rakpothe service automatic ga stop avuthundi':' — payment clear, auto-stop ledu'}
        <div style={{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}}>
@@ -625,14 +708,24 @@ export default function App(){
          <button className="btn">+ Record Payment</button>
        </form>
        <div className="card"><h3>Billing edit — {billClient.shop_name}</h3>
-         <label>Plan</label><select value={billClient.plan} onChange={e=>{updateClientField(billClient,'plan',e.target.value);updateClientField(billClient,'monthly_fee',PLAN_FEES[e.target.value]||2999);}}>
-           <option value="trial">Free Trial</option><option value="starter">Starter ₹2,999</option><option value="growth">Growth ₹4,999</option><option value="pro">Pro ₹7,999</option></select>
+         <p>{PRICING[TYPE_GROUP[billClient.shop_type]||'A'].label}<br/>Setup ₹{pricingForType(billClient.shop_type).setup} · Starter ₹{pricingForType(billClient.shop_type).tiers.starter} · Growth ₹{pricingForType(billClient.shop_type).tiers.growth} · Pro ₹{pricingForType(billClient.shop_type).tiers.pro} /month (business type batti auto)</p>
+         <label>Plan tier</label><select value={billClient.plan_tier||'starter'} onChange={e=>{const tier=e.target.value;updateClientFields(billClient,billingCalc(billClient,{plan_tier:tier,monthly_fee:tierFee(billClient.shop_type,tier)}));}}>
+           <option value="starter">Starter — ₹{tierFee(billClient.shop_type,'starter')}/month</option>
+           <option value="growth">Growth — ₹{tierFee(billClient.shop_type,'growth')}/month</option>
+           <option value="pro">Pro — ₹{tierFee(billClient.shop_type,'pro')}/month</option></select>
+         <p><small>{TIER_FEATURES[billClient.plan_tier||'starter']}</small></p>
+         <label>Plan duration</label><select value={billClient.plan_duration||'monthly'} onChange={e=>updateClientFields(billClient,billingCalc(billClient,{plan_duration:e.target.value}))}>
+           <option value="monthly">Monthly — ₹{billClient.monthly_fee}/month</option>
+           <option value="6months">6 Months — ₹{planTotalFor(billClient.monthly_fee,'6months')} (5 months pay, 1 month FREE)</option>
+           <option value="1year">1 Year — ₹{planTotalFor(billClient.monthly_fee,'1year')} (10 months pay, 2 months FREE)</option></select>
+         <p>💰 Amount due = setup ₹{billClient.setup_fee} + plan ₹{billClient.plan_total??planTotalFor(billClient.monthly_fee,billClient.plan_duration)} = <b>₹{billClient.amount_due}</b> · Renewal date: {billClient.renewal_date}</p>
          <label>Trial start</label><input type="date" value={billClient.trial_start} onChange={e=>updateClientField(billClient,'trial_start',e.target.value)}/>
          <label>Trial end</label><input type="date" value={billClient.trial_end} onChange={e=>updateClientField(billClient,'trial_end',e.target.value)}/>
-         <label>Setup fee ₹</label><input type="number" value={billClient.setup_fee} onChange={e=>updateClientField(billClient,'setup_fee',Number(e.target.value)||0)}/>
-         <label>Monthly fee ₹</label><input type="number" value={billClient.monthly_fee} onChange={e=>updateClientField(billClient,'monthly_fee',Number(e.target.value)||0)}/>
+         <label>Setup fee ₹</label><input type="number" value={billClient.setup_fee} onChange={e=>updateClientFields(billClient,billingCalc(billClient,{setup_fee:Number(e.target.value)||0}))}/>
+         <label>Monthly fee ₹</label><input type="number" value={billClient.monthly_fee} onChange={e=>updateClientFields(billClient,billingCalc(billClient,{monthly_fee:Number(e.target.value)||0}))}/>
          <label>Amount due ₹</label><input type="number" value={billClient.amount_due} onChange={e=>updateClientField(billClient,'amount_due',Number(e.target.value)||0)}/>
-         <label>Due date</label><input type="date" value={billClient.due_date} onChange={e=>updateClientField(billClient,'due_date',e.target.value)}/>
+         <label>Due date</label><input type="date" value={billClient.due_date} onChange={e=>updateClientFields(billClient,billingCalc(billClient,{due_date:e.target.value}))}/>
+         <label>Renewal date (auto)</label><input type="date" value={billClient.renewal_date||''} onChange={e=>updateClientField(billClient,'renewal_date',e.target.value)}/>
          <label>Grace period days</label><input type="number" value={billClient.grace_days} onChange={e=>updateClientField(billClient,'grace_days',Number(e.target.value)||0)}/>
          <p>Payment pending ayithe reminder pampandi. Due date + grace period ayipothe service <b>AUTO STOP</b> avuthundi ({autoStopDate(billClient)}). Payment record chesi pending clear chesthe auto reactivate avuthundi.</p>
        </div>
@@ -644,11 +737,20 @@ export default function App(){
      </div>}
    </div>}
 
-   {tab==='Pricing' && <div className="grid">
-     <div className="card"><h3>Free Trial</h3><div className="big">₹0</div>7 days</div>
-     <div className="card"><h3>Starter ⭐</h3><div className="big">₹2,999/mo</div>Setup ₹9,999 · first 3 clients ₹4,999</div>
-     <div className="card"><h3>Growth</h3><div className="big">₹4,999/mo</div>More orders + reports</div>
-     <div className="card"><h3>Pro</h3><div className="big">₹7,999/mo</div>Multi-shop</div>
+   {tab==='Pricing' && <div>
+     <div className="card"><h3>🎁 Free Trial — ₹0</h3><p>Prathi business ki <b>7 days free trial</b>. Trial tarvata plan select cheyali, lekapothe service stop.</p></div>
+     {Object.entries(PRICING).map(([g,pr])=><div className="card" key={g}>
+       <h3>{pr.label}</h3>
+       <p>Setup (one time): <b>₹{pr.setup}</b> · 6 months = 5 months pay (1 FREE) · 1 year = 10 months pay (2 FREE)</p>
+       {Object.entries(pr.tiers).map(([tier,fee])=><div key={tier} style={{borderTop:'1px solid #eee',padding:'10px 0'}}>
+         <div className="row"><b>{TIER_LABEL[tier]}{tier==='growth'?' ⭐':tier==='pro'?' ⭐⭐':''}</b><span className="big" style={{fontSize:22}}>₹{fee}/month</span></div>
+         <p><small>{TIER_FEATURES[tier]}</small></p>
+         <div className="row"><span>Monthly</span><span>₹{pr.setup} setup + ₹{fee} = <b>₹{pr.setup+fee}</b></span></div>
+         <div className="row"><span>6 Months (1 month FREE, saving ₹{fee})</span><span>₹{pr.setup} + ₹{fee*5} = <b>₹{pr.setup+fee*5}</b></span></div>
+         <div className="row"><span>1 Year (2 months FREE, saving ₹{fee*2})</span><span>₹{pr.setup} + ₹{fee*10} = <b>₹{pr.setup+fee*10}</b></span></div>
+       </div>)}
+     </div>)}
+     <div className="card"><p>Example: RK Foods (Food) — setup ₹4,000 + ₹2,500/month. Monthly first payment ₹6,500, 6 months ₹16,500, 1 year ₹29,000. Jewellery shop — setup ₹5,000 + ₹3,500/month, 1 year ₹40,000.</p></div>
    </div>}
 
    {tab==='Settings' && <div className="card"><h3>Your business</h3>
