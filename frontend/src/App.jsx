@@ -220,7 +220,7 @@ function parseCSV(text){
 // so Catalog/Menu add/edit in the dashboard reflects here after reload.
 const SRI_FALLBACK_CLIENT={shop_name:'Sri Surya Gems and Fashion Jewellery',owner_name:'Shanmuck & Durga',
  address:'Shop No 43,44 TSR Complex, near Over Bridge, beside Ayyappa Juice Center, Dwaraka Nagar, Visakhapatnam, AP',
- timings:'10 AM – 11:30 PM',whatsapp_number:'8121835024',
+ timings:'10 AM – 10:30 PM',whatsapp_number:'8121835024',
  delivery_available:true,delivery_radius_km:15,delivery_charge:50,free_delivery_above:500,min_order:400,pickup_available:true};
 const SRI_FALLBACK_PRODUCTS=[
  {id:'fb1',name:'Green Pearl Haram',price:1800,category:'Necklace',description:'',image:'',available:true},
