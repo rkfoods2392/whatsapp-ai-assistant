@@ -234,6 +234,8 @@ function ShopPage({clients,menu}){
  const [bag,setBag]=useState({}); // product id -> qty
  const [bagOpen,setBagOpen]=useState(false);
  const [zoom,setZoom]=useState(null); // product photo big view
+ const [lang,setLang]=useState('en'); const te=lang==='te';
+ const T={bag:te?'బ్యాగ్':'Bag',heroSub:te?'ప్రతి సందర్భానికి':'for every occasion',heroP:te?'నెక్లెస్‌లు, రింగులు, చెవిపోగులు, గాజులు & పట్టీలు. బ్యాగ్‌లో వేసి WhatsApp లో ఆర్డర్ చేయండి.':'Necklaces, rings, earrings, bangles & anklets. Add to bag and order on WhatsApp.',pickup:te?'🏪 షాపులో తీసుకోవచ్చు':'🏪 Pickup available',explore:te?'కలెక్షన్ & ధరలు చూడండి':'Explore Collection & Prices',chat:te?'WhatsApp లో మాట్లాడండి':'Chat on WhatsApp',collection:te?'మా కలెక్షన్':'OUR COLLECTION',collTitle:te?'నెక్లెస్‌లు & ఫ్యాషన్ జ్యువెలరీ':'Necklaces & Fashion Jewellery',addBag:te?'బ్యాగ్‌లో వేయండి':'Add to Bag',orderWa:te?'WhatsApp లో ఆర్డర్':'Order on WhatsApp',viewBag:te?'బ్యాగ్ చూడండి':'View Bag',sendOrder:te?'పూర్తి ఆర్డర్ WhatsApp లో పంపండి':'Send Full Order on WhatsApp'};
  const cloudClient=(clients||[]).find(c=>String(c.shop_name||'').toLowerCase().includes('sri surya'));
  const client=cloudClient?{...SRI_FALLBACK_CLIENT,...cloudClient}:SRI_FALLBACK_CLIENT;
  const cloudProducts=cloudClient?(menu||[]).filter(m=>m.client_id===cloudClient.id&&m.available!==false):[];
@@ -266,26 +268,27 @@ function ShopPage({clients,menu}){
     <div style={{fontFamily:'Georgia,serif',fontSize:19,fontWeight:700,color:gold,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{client.shop_name}</div>
     <div style={{fontSize:12,opacity:.85}}>Fashion Jewellery • Visakhapatnam</div>
    </div>
-   <button onClick={()=>setBagOpen(true)} style={{...ghost,padding:'8px 14px'}}>🛍️ Bag{bagCount?` (${bagCount})`:''}</button>
+   <button onClick={()=>setLang(te?'en':'te')} style={{...ghost,padding:'8px 12px'}}>{te?'EN':'తెలుగు'}</button>
+   <button onClick={()=>setBagOpen(true)} style={{...ghost,padding:'8px 14px'}}>🛍️ {T.bag}{bagCount?` (${bagCount})`:''}</button>
    <a href={waLink(`Namaste ${client.shop_name}, jewellery details kavali.`)} target="_blank" rel="noreferrer" style={{...btn,padding:'8px 14px'}}>WhatsApp</a>
   </header>
   <section style={{textAlign:'center',padding:'34px 18px 22px',background:'radial-gradient(ellipse at center top,#3a2812 0%,#17100b 70%)'}}>
    <div style={{display:'inline-block',border:`1px solid ${gold}`,color:gold,borderRadius:999,padding:'4px 14px',fontSize:12,letterSpacing:2}}>DWARAKA NAGAR • VISAKHAPATNAM</div>
    <h1 style={{fontFamily:'Georgia,serif',fontSize:'clamp(28px,7vw,44px)',margin:'14px 0 4px'}}>Fashion Jewellery</h1>
-   <div style={{fontFamily:'Georgia,serif',fontStyle:'italic',color:gold,fontSize:'clamp(20px,5vw,30px)'}}>for every occasion</div>
-   <p style={{opacity:.9,maxWidth:560,margin:'14px auto'}}>Necklaces, rings, earrings, bangles & anklets. Bag lo add chesi WhatsApp lo order cheyandi.</p>
+   <div style={{fontFamily:'Georgia,serif',fontStyle:'italic',color:gold,fontSize:'clamp(20px,5vw,30px)'}}>{T.heroSub}</div>
+   <p style={{opacity:.9,maxWidth:560,margin:'14px auto'}}>{T.heroP}</p>
    <div style={{display:'flex',gap:8,justifyContent:'center',flexWrap:'wrap',fontSize:13}}>
     <span style={{border:`1px solid ${line}`,borderRadius:999,padding:'5px 12px'}}>🕙 {client.timings||SRI_FALLBACK_CLIENT.timings}</span>
-    {d.pickup_available!==false&&<span style={{border:`1px solid ${line}`,borderRadius:999,padding:'5px 12px'}}>🏪 Pickup available</span>}
+    {d.pickup_available!==false&&<span style={{border:`1px solid ${line}`,borderRadius:999,padding:'5px 12px'}}>{T.pickup}</span>}
    </div>
    <div style={{marginTop:18,display:'flex',gap:10,justifyContent:'center',flexWrap:'wrap'}}>
-    <a href="#collection" style={btn}>Explore Collection & Prices</a>
-    <a href={waLink(`Namaste ${client.shop_name}, jewellery details kavali.`)} target="_blank" rel="noreferrer" style={ghost}>Chat on WhatsApp</a>
+    <a href="#collection" style={btn}>{T.explore}</a>
+    <a href={waLink(`Namaste ${client.shop_name}, jewellery details kavali.`)} target="_blank" rel="noreferrer" style={ghost}>{T.chat}</a>
    </div>
   </section>
   <section id="collection" style={{maxWidth:980,margin:'0 auto',padding:'10px 14px 30px'}}>
-   <div style={{textAlign:'center',letterSpacing:3,fontSize:12,color:gold}}>OUR COLLECTION</div>
-   <h2 style={{fontFamily:'Georgia,serif',textAlign:'center',margin:'6px 0 14px'}}>Necklaces & Fashion Jewellery</h2>
+   <div style={{textAlign:'center',letterSpacing:3,fontSize:12,color:gold}}>{T.collection}</div>
+   <h2 style={{fontFamily:'Georgia,serif',textAlign:'center',margin:'6px 0 14px'}}>{T.collTitle}</h2>
    <div style={{display:'flex',gap:8,overflowX:'auto',paddingBottom:8,justifyContent:'flex-start'}}>
     {categories.map(c=><button key={c} onClick={()=>setCat(c)}
       style={{...ghost,padding:'8px 16px',whiteSpace:'nowrap',...(cat===c?{background:gold,color:'#241a10'}:{})}}>{c}</button>)}
@@ -307,9 +310,9 @@ function ShopPage({clients,menu}){
          <div style={{fontWeight:700}}>{p.name}</div>
          {p.description&&<div style={{fontSize:13,opacity:.85}}>{p.description}</div>}
          <div style={{fontSize:19,fontWeight:800,color:gold,marginTop:'auto'}}>{inr(p.price)}</div>
-         <button onClick={()=>{setQty(p.id,(bag[p.id]||0)+1);setBagOpen(true);}} style={{...ghost,width:'100%'}}>Add to Bag</button>
+         <button onClick={()=>{setQty(p.id,(bag[p.id]||0)+1);setBagOpen(true);}} style={{...ghost,width:'100%'}}>{T.addBag}</button>
          <a href={waLink(`Namaste ${client.shop_name}, nenu order cheyali:\n• ${p.name} (${p.category||'General'}) — ${inr(p.price)}\nDelivery details confirm cheyandi.`)}
-            target="_blank" rel="noreferrer" style={{...btn,width:'100%',boxSizing:'border-box'}}>Order on WhatsApp</a>
+            target="_blank" rel="noreferrer" style={{...btn,width:'100%',boxSizing:'border-box'}}>{T.orderWa}</a>
         </div>
        </div>)}
       </div>}
@@ -329,7 +332,7 @@ function ShopPage({clients,menu}){
   </footer>
   {bagCount>0&&!bagOpen&&<button onClick={()=>setBagOpen(true)}
     style={{position:'fixed',left:14,right:14,bottom:14,zIndex:30,...btn,padding:'14px',fontSize:16,boxShadow:'0 8px 24px rgba(0,0,0,.5)'}}>
-    🛍️ Bag chudandi • {bagCount} item{bagCount>1?'s':''} • {inr(total)}</button>}
+    🛍️ {T.viewBag} • {bagCount} item{bagCount>1?'s':''} • {inr(total)}</button>}
     {zoom&&<div onClick={()=>setZoom(null)} style={{position:'fixed',inset:0,zIndex:60,background:'rgba(0,0,0,.92)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:16}}>
    <button onClick={()=>setZoom(null)} aria-label="Close" style={{position:'absolute',top:14,right:14,...ghost,padding:'8px 14px'}}>✕ Close</button>
    {zoom.image&&<img src={zoom.image} alt={zoom.name} style={{maxWidth:'100%',maxHeight:'72vh',objectFit:'contain',borderRadius:14}}/>}
@@ -337,8 +340,8 @@ function ShopPage({clients,menu}){
     <div style={{fontFamily:'Georgia,serif',fontSize:22}}>{zoom.name}</div>
     <div style={{color:gold,fontWeight:800,fontSize:20,margin:'4px 0 12px'}}>{inr(zoom.price)}</div>
     <div style={{display:'flex',gap:10,justifyContent:'center',flexWrap:'wrap'}}>
-     <button onClick={e=>{e.stopPropagation();setQty(zoom.id,(bag[zoom.id]||0)+1);setZoom(null);setBagOpen(true);}} style={ghost}>Add to Bag</button>
-     <a href={waLink(`Namaste ${client.shop_name}, nenu order cheyali:\n• ${zoom.name} (${zoom.category||'General'}) — ${inr(zoom.price)}\nDelivery details confirm cheyandi.`)} target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()} style={btn}>Order on WhatsApp</a>
+     <button onClick={e=>{e.stopPropagation();setQty(zoom.id,(bag[zoom.id]||0)+1);setZoom(null);setBagOpen(true);}} style={ghost}>{T.addBag}</button>
+     <a href={waLink(`Namaste ${client.shop_name}, nenu order cheyali:\n• ${zoom.name} (${zoom.category||'General'}) — ${inr(zoom.price)}\nDelivery details confirm cheyandi.`)} target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()} style={btn}>{T.orderWa}</a>
     </div>
    </div>
   </div>}
@@ -366,7 +369,7 @@ function ShopPage({clients,menu}){
      </div>
      <a href={waLink(orderText)} target="_blank" rel="noreferrer"
         style={{display:'block',background:'#25d366',color:'#fff',borderRadius:999,padding:'14px',fontWeight:800,textAlign:'center',textDecoration:'none',fontSize:16}}>
-      Send Full Order on WhatsApp</a>
+      {T.sendOrder}</a>
     </>}
    </div>
   </div>}
