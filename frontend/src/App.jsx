@@ -7,6 +7,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 const SB_URL=(import.meta.env.VITE_SUPABASE_URL||'').replace(/\/$/,'');
 const SB_KEY=import.meta.env.VITE_SUPABASE_ANON_KEY||'';
 const SB_ON=!!(SB_URL&&SB_KEY);
+// Public customer shop page: ?shop=sri-surya (read-only, never pushes cloud/local state)
+const SHOP_PARAM=(()=>{try{return (new URLSearchParams(window.location.search).get('shop')||'').toLowerCase();}catch{return '';}})();
+const SHOP_MODE=['sri-surya','sri-surya-fashion-jewellery'].includes(SHOP_PARAM);
 const sbHeaders={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'};
 async function sbPull(){
   const r=await fetch(`${SB_URL}/rest/v1/waa_state?select=key,data`,{headers:sbHeaders});
@@ -212,6 +215,152 @@ function parseCSV(text){
   return rows;
 }
 
+// --- Public customer shop page (Sri Surya) ---
+// Products come from the same cloud-synced clients/menu state the dashboard edits,
+// so Catalog/Menu add/edit in the dashboard reflects here after reload.
+const SRI_FALLBACK_CLIENT={shop_name:'Sri Surya Gems and Fashion Jewellery',owner_name:'Shanmuck & Durga',
+ address:'Shop No 43,44 TSR Complex, near Over Bridge, beside Ayyappa Juice Center, Dwaraka Nagar, Visakhapatnam, AP',
+ timings:'10 AM – 11:30 PM',whatsapp_number:'8121835024',
+ delivery_available:true,delivery_radius_km:15,delivery_charge:50,free_delivery_above:500,min_order:400,pickup_available:true};
+const SRI_FALLBACK_PRODUCTS=[
+ {id:'fb1',name:'Green Pearl Haram',price:1800,category:'Necklace',description:'',image:'',available:true},
+ {id:'fb2',name:'Long Haram',price:2500,category:'Necklace',description:'',image:'',available:true},
+ {id:'fb3',name:'Maha Lakshmi Haram',price:2200,category:'Necklace',description:'',image:'',available:true},
+ {id:'fb4',name:'Pink & Grey Beaded Long Haar',price:1800,category:'Necklace',description:'',image:'',available:true}];
+const SRI_CATEGORIES=['All','Necklace','Rings','Earrings','Bangles','Anklets'];
+const inr=n=>'₹'+(Number(n)||0).toLocaleString('en-IN');
+function ShopPage({clients,menu}){
+ const [cat,setCat]=useState('All');
+ const [bag,setBag]=useState({}); // product id -> qty
+ const [bagOpen,setBagOpen]=useState(false);
+ const cloudClient=(clients||[]).find(c=>String(c.shop_name||'').toLowerCase().includes('sri surya'));
+ const client=cloudClient?{...SRI_FALLBACK_CLIENT,...cloudClient}:SRI_FALLBACK_CLIENT;
+ const cloudProducts=cloudClient?(menu||[]).filter(m=>m.client_id===cloudClient.id&&m.available!==false):[];
+ const products=cloudProducts.length?cloudProducts:SRI_FALLBACK_PRODUCTS;
+ const digits=String(client.whatsapp_number||'8121835024').replace(/\D/g,'');
+ const waNumber=digits.length===10?'91'+digits:(digits||'918121835024');
+ const waLink=text=>`https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`;
+ const categories=[...SRI_CATEGORIES,...[...new Set(products.map(p=>p.category||'General'))].filter(c=>!SRI_CATEGORIES.includes(c))];
+ const shown=cat==='All'?products:products.filter(p=>(p.category||'General')===cat);
+ const d=deliveryOf(client);
+ const bagItems=Object.entries(bag).map(([id,qty])=>({item:products.find(p=>String(p.id)===String(id)),qty})).filter(x=>x.item&&x.qty>0);
+ const bagCount=bagItems.reduce((s,x)=>s+x.qty,0);
+ const subtotal=bagItems.reduce((s,x)=>s+(Number(x.item.price)||0)*x.qty,0);
+ const deliveryCharge=subtotal===0||d.delivery_available===false?0:
+   (Number(d.free_delivery_above)>0&&subtotal>=Number(d.free_delivery_above)?0:(Number(d.delivery_charge)||0));
+ const total=subtotal+deliveryCharge;
+ const belowMin=Number(d.min_order)>0&&subtotal>0&&subtotal<Number(d.min_order);
+ const setQty=(id,qty)=>setBag(b=>{const n={...b};if(qty<=0)delete n[id];else n[id]=qty;return n;});
+ const orderText=bagItems.length?
+   `Namaste ${client.shop_name}, nenu order cheyali:\n`+
+   bagItems.map(x=>`• ${x.item.name} x ${x.qty} = ${inr((Number(x.item.price)||0)*x.qty)}`).join('\n')+
+   `\nSubtotal: ${inr(subtotal)}\nDelivery: ${deliveryCharge===0?'FREE':inr(deliveryCharge)}\nTotal: ${inr(total)}`+
+   `\nMee peru, address cheppandi — delivery confirm cheyandi.`:'';
+ const gold='#e8b64c',cream='#f7ead2',card='#241a10',line='#4a3820';
+ const btn={background:gold,color:'#241a10',border:'none',borderRadius:999,padding:'10px 16px',fontWeight:800,cursor:'pointer',textDecoration:'none',display:'inline-block',textAlign:'center'};
+ const ghost={...btn,background:'transparent',color:gold,border:`1px solid ${gold}`};
+ return <div style={{background:'#17100b',color:cream,minHeight:'100vh',fontFamily:'system-ui,-apple-system,Segoe UI,Roboto,sans-serif'}}>
+  <header style={{position:'sticky',top:0,zIndex:20,background:'rgba(23,16,11,.96)',borderBottom:`1px solid ${line}`,padding:'10px 14px',display:'flex',alignItems:'center',gap:10}}>
+   <div style={{flex:1,minWidth:0}}>
+    <div style={{fontFamily:'Georgia,serif',fontSize:19,fontWeight:700,color:gold,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{client.shop_name}</div>
+    <div style={{fontSize:12,opacity:.85}}>Fashion Jewellery • Visakhapatnam</div>
+   </div>
+   <button onClick={()=>setBagOpen(true)} style={{...ghost,padding:'8px 14px'}}>🛍️ Bag{bagCount?` (${bagCount})`:''}</button>
+   <a href={waLink(`Namaste ${client.shop_name}, jewellery details kavali.`)} target="_blank" rel="noreferrer" style={{...btn,padding:'8px 14px'}}>WhatsApp</a>
+  </header>
+  <section style={{textAlign:'center',padding:'34px 18px 22px',background:'radial-gradient(ellipse at center top,#3a2812 0%,#17100b 70%)'}}>
+   <div style={{display:'inline-block',border:`1px solid ${gold}`,color:gold,borderRadius:999,padding:'4px 14px',fontSize:12,letterSpacing:2}}>DWARAKA NAGAR • VISAKHAPATNAM</div>
+   <h1 style={{fontFamily:'Georgia,serif',fontSize:'clamp(28px,7vw,44px)',margin:'14px 0 4px'}}>Fashion Jewellery</h1>
+   <div style={{fontFamily:'Georgia,serif',fontStyle:'italic',color:gold,fontSize:'clamp(20px,5vw,30px)'}}>for every occasion</div>
+   <p style={{opacity:.9,maxWidth:560,margin:'14px auto'}}>Necklaces, rings, earrings, bangles & anklets. Bag lo add chesi WhatsApp lo order cheyandi.</p>
+   <div style={{display:'flex',gap:8,justifyContent:'center',flexWrap:'wrap',fontSize:13}}>
+    <span style={{border:`1px solid ${line}`,borderRadius:999,padding:'5px 12px'}}>🕙 {client.timings||SRI_FALLBACK_CLIENT.timings}</span>
+    <span style={{border:`1px solid ${line}`,borderRadius:999,padding:'5px 12px'}}>🛵 Delivery {d.delivery_radius_km} km • {Number(d.delivery_charge)>0?inr(d.delivery_charge):'FREE'}{Number(d.free_delivery_above)>0?` • ${inr(d.free_delivery_above)} paina FREE`:''}</span>
+    {d.pickup_available!==false&&<span style={{border:`1px solid ${line}`,borderRadius:999,padding:'5px 12px'}}>🏪 Pickup available</span>}
+   </div>
+   <div style={{marginTop:18,display:'flex',gap:10,justifyContent:'center',flexWrap:'wrap'}}>
+    <a href="#collection" style={btn}>Explore Collection & Prices</a>
+    <a href={waLink(`Namaste ${client.shop_name}, jewellery details kavali.`)} target="_blank" rel="noreferrer" style={ghost}>Chat on WhatsApp</a>
+   </div>
+  </section>
+  <section id="collection" style={{maxWidth:980,margin:'0 auto',padding:'10px 14px 30px'}}>
+   <div style={{textAlign:'center',letterSpacing:3,fontSize:12,color:gold}}>OUR COLLECTION</div>
+   <h2 style={{fontFamily:'Georgia,serif',textAlign:'center',margin:'6px 0 14px'}}>Necklaces & Fashion Jewellery</h2>
+   <div style={{display:'flex',gap:8,overflowX:'auto',paddingBottom:8,justifyContent:'flex-start'}}>
+    {categories.map(c=><button key={c} onClick={()=>setCat(c)}
+      style={{...ghost,padding:'8px 16px',whiteSpace:'nowrap',...(cat===c?{background:gold,color:'#241a10'}:{})}}>{c}</button>)}
+   </div>
+   {shown.length===0
+    ? <div style={{background:card,border:`1px solid ${line}`,borderRadius:16,padding:24,textAlign:'center',marginTop:10}}>
+       <div style={{fontSize:34}}>💎</div>
+       <h3 style={{fontFamily:'Georgia,serif'}}>{cat} collection</h3>
+       <p style={{opacity:.9}}>Ee category lo kotha designs unnayi — photos & prices kosam WhatsApp lo adagandi.</p>
+       <a href={waLink(`Namaste ${client.shop_name}, ${cat} designs photos mariyu prices pampandi.`)} target="_blank" rel="noreferrer" style={btn}>WhatsApp lo adagandi</a>
+      </div>
+    : <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(165px,1fr))',gap:14,marginTop:10}}>
+       {shown.map(p=><div key={p.id} style={{background:card,border:`1px solid ${line}`,borderRadius:16,overflow:'hidden',display:'flex',flexDirection:'column'}}>
+        {p.image
+         ? <img src={p.image} alt={p.name} style={{width:'100%',height:165,objectFit:'cover'}}/>
+         : <div style={{height:165,display:'grid',placeItems:'center',fontSize:52,background:'linear-gradient(160deg,#3a2812,#241a10)'}}>💎</div>}
+        <div style={{padding:12,display:'flex',flexDirection:'column',gap:6,flex:1}}>
+         <div style={{fontSize:11,letterSpacing:1.5,color:gold,textTransform:'uppercase'}}>{p.category||'General'}</div>
+         <div style={{fontWeight:700}}>{p.name}</div>
+         {p.description&&<div style={{fontSize:13,opacity:.85}}>{p.description}</div>}
+         <div style={{fontSize:19,fontWeight:800,color:gold,marginTop:'auto'}}>{inr(p.price)}</div>
+         <button onClick={()=>{setQty(p.id,(bag[p.id]||0)+1);setBagOpen(true);}} style={{...ghost,width:'100%'}}>Add to Bag</button>
+         <a href={waLink(`Namaste ${client.shop_name}, nenu order cheyali:\n• ${p.name} (${p.category||'General'}) — ${inr(p.price)}\nDelivery details confirm cheyandi.`)}
+            target="_blank" rel="noreferrer" style={{...btn,width:'100%',boxSizing:'border-box'}}>Order on WhatsApp</a>
+        </div>
+       </div>)}
+      </div>}
+  </section>
+  <section style={{maxWidth:980,margin:'0 auto',padding:'0 14px 30px'}}>
+   <div style={{background:card,border:`1px solid ${line}`,borderRadius:16,padding:22}}>
+    <h2 style={{fontFamily:'Georgia,serif',marginTop:0}}>About {client.shop_name}</h2>
+    <p style={{opacity:.92}}>{client.owner_name||SRI_FALLBACK_CLIENT.owner_name} garu nadipina fashion jewellery shop, Dwaraka Nagar, Visakhapatnam lo. Daily wear nundi function wear varaku designs — shop ki vachi chudachu, leka WhatsApp lo order cheyachu.</p>
+    <p style={{opacity:.92}}>🛵 Delivery: {d.delivery_radius_km} km radius, charge {Number(d.delivery_charge)>0?inr(d.delivery_charge):'FREE'}{Number(d.free_delivery_above)>0?`, ${inr(d.free_delivery_above)} paina order ki FREE delivery`:''}{Number(d.min_order)>0?`, minimum order ${inr(d.min_order)}`:''}. {d.pickup_available!==false?'🏪 Pickup kuda available.':''}</p>
+   </div>
+  </section>
+  <footer style={{borderTop:`1px solid ${line}`,padding:'24px 18px 90px',textAlign:'center'}}>
+   <div style={{fontFamily:'Georgia,serif',fontSize:20,color:gold}}>{client.shop_name}</div>
+   <p style={{opacity:.9}}>📍 {client.address||SRI_FALLBACK_CLIENT.address}<br/>🕙 {client.timings||SRI_FALLBACK_CLIENT.timings}</p>
+   <a href={waLink(`Namaste ${client.shop_name}, jewellery details kavali.`)} target="_blank" rel="noreferrer" style={btn}>Order on WhatsApp ({client.whatsapp_number||'8121835024'})</a>
+   <p style={{opacity:.6,fontSize:12,marginTop:16}}>Prices & availability WhatsApp lo confirm avuthayi.</p>
+  </footer>
+  {bagCount>0&&!bagOpen&&<button onClick={()=>setBagOpen(true)}
+    style={{position:'fixed',left:14,right:14,bottom:14,zIndex:30,...btn,padding:'14px',fontSize:16,boxShadow:'0 8px 24px rgba(0,0,0,.5)'}}>
+    🛍️ Bag chudandi • {bagCount} item{bagCount>1?'s':''} • {inr(total)}</button>}
+  {bagOpen&&<div style={{position:'fixed',inset:0,zIndex:40,background:'rgba(0,0,0,.65)'}} onClick={()=>setBagOpen(false)}>
+   <div onClick={e=>e.stopPropagation()} style={{position:'absolute',left:0,right:0,bottom:0,maxHeight:'85vh',overflowY:'auto',background:'#20160d',borderTop:`2px solid ${gold}`,borderRadius:'20px 20px 0 0',padding:18,maxWidth:640,margin:'0 auto'}}>
+    <div style={{display:'flex',alignItems:'center'}}><h3 style={{fontFamily:'Georgia,serif',flex:1,margin:0}}>🛍️ Mee Bag</h3>
+     <button onClick={()=>setBagOpen(false)} style={{...ghost,padding:'6px 14px'}}>Close</button></div>
+    {bagItems.length===0?<p style={{opacity:.9}}>Bag empty — collection nundi items add cheyandi.</p>:<>
+     {bagItems.map(({item,qty})=><div key={item.id} style={{display:'flex',alignItems:'center',gap:10,padding:'12px 0',borderBottom:`1px solid ${line}`}}>
+      {item.image?<img src={item.image} alt={item.name} style={{width:52,height:52,objectFit:'cover',borderRadius:10}}/>
+       :<div style={{width:52,height:52,display:'grid',placeItems:'center',fontSize:26,background:card,borderRadius:10}}>💎</div>}
+      <div style={{flex:1}}><div style={{fontWeight:700}}>{item.name}</div><div style={{opacity:.85,fontSize:13}}>{inr(item.price)} each</div></div>
+      <div style={{display:'flex',alignItems:'center',gap:8}}>
+       <button onClick={()=>setQty(item.id,qty-1)} style={{...ghost,padding:'4px 12px'}}>-</button><b>{qty}</b>
+       <button onClick={()=>setQty(item.id,qty+1)} style={{...ghost,padding:'4px 12px'}}>+</button>
+      </div>
+      <div style={{minWidth:72,textAlign:'right',fontWeight:800}}>{inr((Number(item.price)||0)*qty)}</div>
+     </div>)}
+     <div style={{padding:'12px 0',fontSize:15}}>
+      <div style={{display:'flex',justifyContent:'space-between'}}><span>Subtotal</span><span>{inr(subtotal)}</span></div>
+      <div style={{display:'flex',justifyContent:'space-between',marginTop:4}}><span>Delivery ({d.delivery_radius_km} km)</span><span>{deliveryCharge===0?'FREE':inr(deliveryCharge)}</span></div>
+      <div style={{display:'flex',justifyContent:'space-between',marginTop:8,fontSize:19,fontWeight:800,color:gold}}><span>Total</span><span>{inr(total)}</span></div>
+      {belowMin&&<p style={{color:'#ffb4a2'}}>Minimum order {inr(d.min_order)} — inka {inr(Number(d.min_order)-subtotal)} items add chesthe better.</p>}
+      <p style={{opacity:.8,fontSize:13}}>Delivery address & payment WhatsApp lo confirm avuthayi.</p>
+     </div>
+     <a href={waLink(orderText)} target="_blank" rel="noreferrer"
+        style={{display:'block',background:'#25d366',color:'#fff',borderRadius:999,padding:'14px',fontWeight:800,textAlign:'center',textDecoration:'none',fontSize:16}}>
+      Send Full Order on WhatsApp</a>
+    </>}
+   </div>
+  </div>}
+ </div>;
+}
+
 export default function App(){
  const [tab,setTab]=useState('Pitch & Demo');
  const [clients,setClients]=useState(()=>load('clients',seedClients).map(migrateClient));
@@ -258,20 +407,22 @@ export default function App(){
        if(cloud.orders)setOrders(cloud.orders); if(cloud.payments)setPayments(cloud.payments);
        if(cloud.settings)setBiz(b=>({...seedBiz,...cloud.settings}));
        setSyncStatus('☁️ Cloud sync ON — anni phones lo same data kanipistundi'); }
-     else { await Promise.all([sbPush('clients',clients),sbPush('menu',menu),sbPush('orders',orders),sbPush('payments',payments),sbPush('settings',biz)]);
+     else if(!SHOP_MODE) { await Promise.all([sbPush('clients',clients),sbPush('menu',menu),sbPush('orders',orders),sbPush('payments',payments),sbPush('settings',biz)]);
        setSyncStatus('☁️ Cloud sync ON — ee phone data cloud ki upload ayyindi'); }
-     syncReady.current=true;
+     // Public shop page is read-only: never mark sync ready, never push seed/local data.
+     if(!SHOP_MODE) syncReady.current=true;
    }).catch(()=>{ if(live) setSyncStatus('⚠️ Cloud sync fail — local ga save avuthundi, Supabase keys/SQL check cheyandi'); });
    return ()=>{live=false};
  },[]);
  // Cloud push (debounced) after initial pull
- useEffect(()=>{ if(!SB_ON||!syncReady.current) return;
+ useEffect(()=>{ if(SHOP_MODE||!SB_ON||!syncReady.current) return;
    const t=setTimeout(()=>{ Promise.all([sbPush('clients',clients),sbPush('menu',menu),sbPush('orders',orders),sbPush('payments',payments),sbPush('settings',biz)])
      .then(()=>setSyncStatus('☁️ Cloud sync ON — save ayyindi '+new Date().toLocaleTimeString()))
      .catch(()=>setSyncStatus('⚠️ Cloud save fail — local ga undi, internet/keys check cheyandi')); },1200);
    return ()=>clearTimeout(t);
  },[clients,menu,orders,payments,biz]);
  function save(key,val){
+   if(SHOP_MODE) return; // public shop page must not overwrite local dashboard data either
    try{ localStorage.setItem('waa_'+key,JSON.stringify(val)); setStorageWarn(''); }
    catch{ setStorageWarn('⚠️ Storage full — pedda photos delete cheyandi / chinna photo use cheyandi.'); }
  }
@@ -485,6 +636,8 @@ export default function App(){
  const Thumb=({m,size=56})=> m.image
    ? <img src={m.image} alt={m.name} style={{width:size,height:size,objectFit:'cover',borderRadius:10,flexShrink:0}}/>
    : <div style={{width:size,height:size,borderRadius:10,background:'#e7f6f0',display:'grid',placeItems:'center',fontSize:24,flexShrink:0}}>🛍️</div>;
+
+ if(SHOP_MODE) return <ShopPage clients={clients} menu={menu}/>;
 
  return <div>
   <header><h1>💬 {biz.business_name}</h1><div>WhatsApp AI Assistant for shops — orders & bookings 24×7</div></header>
