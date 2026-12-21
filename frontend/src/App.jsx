@@ -9,7 +9,7 @@ const SB_KEY=import.meta.env.VITE_SUPABASE_ANON_KEY||'';
 const SB_ON=!!(SB_URL&&SB_KEY);
 // Public customer shop page: ?shop=sri-surya (read-only, never pushes cloud/local state)
 const SHOP_PARAM=(()=>{try{return (new URLSearchParams(window.location.search).get('shop')||'').toLowerCase();}catch{return '';}})();
-const SHOP_MODE=['sri-surya','sri-surya-fashion-jewellery'].includes(SHOP_PARAM);
+const SHOP_MODE=['sri-surya','sri-surya-fashion-jewellery'].includes(SHOP_PARAM)||(typeof window!=='undefined'&&window.location.hostname.toLowerCase().includes('sri-surya'));
 const sbHeaders={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'};
 async function sbPull(){
   const r=await fetch(`${SB_URL}/rest/v1/waa_state?select=key,data`,{headers:sbHeaders});
