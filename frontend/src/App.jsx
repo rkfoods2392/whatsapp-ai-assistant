@@ -275,7 +275,6 @@ function ShopPage({clients,menu}){
    <p style={{opacity:.9,maxWidth:560,margin:'14px auto'}}>Necklaces, rings, earrings, bangles & anklets. Bag lo add chesi WhatsApp lo order cheyandi.</p>
    <div style={{display:'flex',gap:8,justifyContent:'center',flexWrap:'wrap',fontSize:13}}>
     <span style={{border:`1px solid ${line}`,borderRadius:999,padding:'5px 12px'}}>🕙 {client.timings||SRI_FALLBACK_CLIENT.timings}</span>
-    <span style={{border:`1px solid ${line}`,borderRadius:999,padding:'5px 12px'}}>🛵 Delivery {d.delivery_radius_km} km • {Number(d.delivery_charge)>0?inr(d.delivery_charge):'FREE'}{Number(d.free_delivery_above)>0?` • ${inr(d.free_delivery_above)} paina FREE`:''}</span>
     {d.pickup_available!==false&&<span style={{border:`1px solid ${line}`,borderRadius:999,padding:'5px 12px'}}>🏪 Pickup available</span>}
    </div>
    <div style={{marginTop:18,display:'flex',gap:10,justifyContent:'center',flexWrap:'wrap'}}>
