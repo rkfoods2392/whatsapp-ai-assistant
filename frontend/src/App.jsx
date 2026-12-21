@@ -233,6 +233,7 @@ function ShopPage({clients,menu}){
  const [cat,setCat]=useState('All');
  const [bag,setBag]=useState({}); // product id -> qty
  const [bagOpen,setBagOpen]=useState(false);
+ const [zoom,setZoom]=useState(null); // product photo big view
  const cloudClient=(clients||[]).find(c=>String(c.shop_name||'').toLowerCase().includes('sri surya'));
  const client=cloudClient?{...SRI_FALLBACK_CLIENT,...cloudClient}:SRI_FALLBACK_CLIENT;
  const cloudProducts=cloudClient?(menu||[]).filter(m=>m.client_id===cloudClient.id&&m.available!==false):[];
@@ -299,7 +300,7 @@ function ShopPage({clients,menu}){
     : <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(165px,1fr))',gap:14,marginTop:10}}>
        {shown.map(p=><div key={p.id} style={{background:card,border:`1px solid ${line}`,borderRadius:16,overflow:'hidden',display:'flex',flexDirection:'column'}}>
         {p.image
-         ? <img src={p.image} alt={p.name} style={{width:'100%',height:165,objectFit:'cover'}}/>
+         ? <img src={p.image} alt={p.name} onClick={()=>setZoom(p)} title="Photo peddaga chudandi" style={{width:'100%',height:165,objectFit:'cover',cursor:'zoom-in'}}/>
          : <div style={{height:165,display:'grid',placeItems:'center',fontSize:52,background:'linear-gradient(160deg,#3a2812,#241a10)'}}>💎</div>}
         <div style={{padding:12,display:'flex',flexDirection:'column',gap:6,flex:1}}>
          <div style={{fontSize:11,letterSpacing:1.5,color:gold,textTransform:'uppercase'}}>{p.category||'General'}</div>
@@ -329,6 +330,18 @@ function ShopPage({clients,menu}){
   {bagCount>0&&!bagOpen&&<button onClick={()=>setBagOpen(true)}
     style={{position:'fixed',left:14,right:14,bottom:14,zIndex:30,...btn,padding:'14px',fontSize:16,boxShadow:'0 8px 24px rgba(0,0,0,.5)'}}>
     🛍️ Bag chudandi • {bagCount} item{bagCount>1?'s':''} • {inr(total)}</button>}
+    {zoom&&<div onClick={()=>setZoom(null)} style={{position:'fixed',inset:0,zIndex:60,background:'rgba(0,0,0,.92)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:16}}>
+   <button onClick={()=>setZoom(null)} aria-label="Close" style={{position:'absolute',top:14,right:14,...ghost,padding:'8px 14px'}}>✕ Close</button>
+   {zoom.image&&<img src={zoom.image} alt={zoom.name} style={{maxWidth:'100%',maxHeight:'72vh',objectFit:'contain',borderRadius:14}}/>}
+   <div style={{textAlign:'center',marginTop:14}}>
+    <div style={{fontFamily:'Georgia,serif',fontSize:22}}>{zoom.name}</div>
+    <div style={{color:gold,fontWeight:800,fontSize:20,margin:'4px 0 12px'}}>{inr(zoom.price)}</div>
+    <div style={{display:'flex',gap:10,justifyContent:'center',flexWrap:'wrap'}}>
+     <button onClick={e=>{e.stopPropagation();setQty(zoom.id,(bag[zoom.id]||0)+1);setZoom(null);setBagOpen(true);}} style={ghost}>Add to Bag</button>
+     <a href={waLink(`Namaste ${client.shop_name}, nenu order cheyali:\n• ${zoom.name} (${zoom.category||'General'}) — ${inr(zoom.price)}\nDelivery details confirm cheyandi.`)} target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()} style={btn}>Order on WhatsApp</a>
+    </div>
+   </div>
+  </div>}
   {bagOpen&&<div style={{position:'fixed',inset:0,zIndex:40,background:'rgba(0,0,0,.65)'}} onClick={()=>setBagOpen(false)}>
    <div onClick={e=>e.stopPropagation()} style={{position:'absolute',left:0,right:0,bottom:0,maxHeight:'85vh',overflowY:'auto',background:'#20160d',borderTop:`2px solid ${gold}`,borderRadius:'20px 20px 0 0',padding:18,maxWidth:640,margin:'0 auto'}}>
     <div style={{display:'flex',alignItems:'center'}}><h3 style={{fontFamily:'Georgia,serif',flex:1,margin:0}}>🛍️ Mee Bag</h3>
